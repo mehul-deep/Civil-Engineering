@@ -925,6 +925,319 @@ namespace WaterTankTool_WFA.Solver_Equation
                 return (cConv, res.aIn, res.epsT, res.phi, pnAtTarget, res.mnKipFt, res.phiMnKipFt, dcrM);
             }
 
+            // =========================================================================
+            // Final Updated Single-Leg Ring Wall Design (Steps 1 - 6, Updated Ring Wall.pdf)
+            // API 650 (2020) Annex B + ACI 318-19 Full Annular Axial-Flexural Interaction
+            // =========================================================================
+
+            // Step 1: Geometry of Ring Wall (API 650 Annex B, B.4.2.2)
+            public double AnnularGrossAreaIn2(double doFt, double diFt)
+            {
+                if (doFt <= diFt) return 0;
+                return R((Math.PI / 4.0) * (Math.Pow(doFt, 2) - Math.Pow(diFt, 2)) * 144.0);
+            }
+
+            public double AnnularVolumeExactFt3(double agFt2, double hwFt) => R(agFt2 * hwFt);
+
+            public double AnnularWeightKips(double vwFt3, double gammaCPcf) => R((vwFt3 * gammaCPcf) / 1000.0);
+
+            // Step 2: Annular Section Properties & Elastic Stresses
+            public double AnnularLoadEccentricityFt(double muKipFt, double puKips)
+            {
+                if (puKips <= 0) return 0;
+                return R(muKipFt / puKips);
+            }
+
+            public double AnnularLoadEccentricityIn(double muKipFt, double puKips)
+            {
+                if (puKips <= 0) return 0;
+                return R((muKipFt * 12.0) / puKips);
+            }
+
+            public double AnnularMomentOfInertiaFt4(double roFt, double riFt)
+            {
+                if (roFt <= riFt) return 0;
+                return R((Math.PI / 4.0) * (Math.Pow(roFt, 4) - Math.Pow(riFt, 4)));
+            }
+
+            public double AnnularMomentOfInertiaIn4(double roFt, double riFt)
+            {
+                if (roFt <= riFt) return 0;
+                double roIn = roFt * 12.0;
+                double riIn = riFt * 12.0;
+                return R((Math.PI / 4.0) * (Math.Pow(roIn, 4) - Math.Pow(riIn, 4)));
+            }
+
+            public double AnnularSectionModulusFt3(double ixFt4, double roFt)
+            {
+                if (roFt <= 0) return 0;
+                return R(ixFt4 / roFt);
+            }
+
+            public double AnnularSectionModulusIn3(double ixIn4, double roIn)
+            {
+                if (roIn <= 0) return 0;
+                return R(ixIn4 / roIn);
+            }
+
+            public double AnnularKernRadiusIn(double ixIn4, double agIn2, double roIn)
+            {
+                double denom = agIn2 * roIn;
+                if (denom <= 0) return 0;
+                return R(ixIn4 / denom);
+            }
+
+            public double AnnularAverageAxialStressKsf(double puKips, double agFt2)
+            {
+                if (agFt2 <= 0) return 0;
+                return R(puKips / agFt2);
+            }
+
+            public double AnnularBendingStressKsf(double muKipFt, double sxFt3)
+            {
+                if (sxFt3 <= 0) return 0;
+                return R(muKipFt / sxFt3);
+            }
+
+            public double AnnularMaxStressKsf(double faKsf, double fbKsf) => R(faKsf + fbKsf);
+            public double AnnularMinStressKsf(double faKsf, double fbKsf) => R(faKsf - fbKsf);
+
+            // Step 3: Lateral Earth Pressure & Circumferential Hoop Tension (API 650 B.4.2.3(a),(d))
+            public double MaxVerticalSoilPressurePsf(double gammaSoilPcf, double hwFt) => R(gammaSoilPcf * hwFt);
+
+            public double LateralEarthPressureCasePsf(double kCoeff, double gammaSoilPcf, double hwFt) => R(kCoeff * gammaSoilPcf * hwFt);
+
+            public double ResultantLateralForceCaseKipPerFt(double phMaxPsf, double hwFt) => R((0.5 * phMaxPsf * hwFt) / 1000.0);
+
+            public double CircumferentialHoopTensionCaseKipPerFt(double phMaxPsf, double rmFt) => R((phMaxPsf / 1000.0) * rmFt);
+
+            public double RequiredHoopSteelLoadBasedIn2PerFt(double thKipPerFt, double fyKsi, double phi = 0.90)
+            {
+                double denom = phi * fyKsi;
+                if (denom <= 0) return 0;
+                return R(thKipPerFt / denom);
+            }
+
+            public double ApiMinHorizontalSteelTotalIn2(double twFt, double hwFt) => R(0.0025 * (twFt * 12.0) * (hwFt * 12.0));
+
+            public double ApiMinHorizontalSteelPerFtIn2(double twFt) => R(0.0025 * (twFt * 12.0) * 12.0);
+
+            public double TheoreticalHorizontalSpacingIn(double hoopBarAreaIn2, double governingAsHIn2PerFt)
+            {
+                if (governingAsHIn2PerFt <= 0) return 0;
+                return R((2.0 * hoopBarAreaIn2 * 12.0) / governingAsHIn2PerFt);
+            }
+
+            public double EffectiveWallHeightForHoopsIn(double hwFt, double coverIn, double hoopBarDiamIn)
+            {
+                double cPrime = coverIn + (hoopBarDiamIn / 2.0);
+                return R((hwFt * 12.0) - (2.0 * cPrime));
+            }
+
+            public int RequiredMinHoopSpaces(double hEffIn, double sTheoreticalIn)
+            {
+                if (hEffIn <= 0 || sTheoreticalIn <= 0) return 1;
+                return Math.Max(1, (int)Math.Ceiling(hEffIn / sTheoreticalIn));
+            }
+
+            // Step 4: Vertical Bending Moment, Shear & Vertical Reinforcement (API 650 B.4.2.3(e) + ACI 318)
+            public double ServiceCantileverMomentCaseKipFtPerFt(double phMaxPsf, double hwFt)
+            {
+                return R(((phMaxPsf / 1000.0) * Math.Pow(hwFt, 2)) / 6.0);
+            }
+
+            public double FactoredCantileverMomentCaseKipFtPerFt(double mServiceKipFt, double factor = 1.6) => R(factor * mServiceKipFt);
+
+            public double WallEffectiveDepthDesignIn(double dExactIn)
+            {
+                return Math.Max(1.0, Math.Floor(dExactIn));
+            }
+
+            public double RequiredFlexuralSteelPerFtIn2(double muKipFtPerFt, double dIn, double fcKsi, double fyKsi, double bIn = 12.0, double phi = 0.90)
+            {
+                if (muKipFtPerFt <= 0 || dIn <= 0 || fcKsi <= 0 || fyKsi <= 0 || bIn <= 0 || phi <= 0) return 0;
+                double muKipIn = muKipFtPerFt * 12.0;
+                double mnReq = muKipIn / phi;
+                double k = Math.Pow(fyKsi, 2) / (2.0 * 0.85 * fcKsi * bIn);
+                double disc = Math.Pow(fyKsi * dIn, 2) - (4.0 * k * mnReq);
+                if (k <= 0 || disc < 0) return 0;
+                return R(((fyKsi * dIn) - Math.Sqrt(disc)) / (2.0 * k));
+            }
+
+            public double ApiMinVerticalSteelTotalIn2(double agIn2) => R(0.0015 * agIn2);
+
+            public double ApiMinVerticalSteelPerFtIn2(double twFt) => R(0.0015 * (twFt * 12.0) * 12.0);
+
+            public (double aIn, double mnKipIn, double phiMnKipIn, double phiMnKipFt)
+                PreliminaryFlexuralStrengthPerFt(double asTensionFaceIn2PerFt, double dIn, double fcKsi, double fyKsi, double bIn = 12.0, double phi = 0.90)
+            {
+                if (asTensionFaceIn2PerFt <= 0 || fcKsi <= 0 || bIn <= 0) return (0, 0, 0, 0);
+                double aIn = (asTensionFaceIn2PerFt * fyKsi) / (0.85 * fcKsi * bIn);
+                double mnKipIn = asTensionFaceIn2PerFt * fyKsi * (dIn - (aIn / 2.0));
+                double phiMnKipIn = phi * mnKipIn;
+                double phiMnKipFt = phiMnKipIn / 12.0;
+                return (R(aIn), R(mnKipIn), R(phiMnKipIn), R(phiMnKipFt));
+            }
+
+            public (double vcKips, double phiVcKips) PreliminaryOneWayShearCapacityKipPerFt(double fcPsi, double dIn, double bwIn = 12.0, double lambda = 1.0, double phiShear = 0.75)
+            {
+                double vc = (2.0 * lambda * Math.Sqrt(Math.Max(0, fcPsi)) * bwIn * dIn) / 1000.0;
+                double phiVc = phiShear * vc;
+                return (R(vc), R(phiVc));
+            }
+
+            // Step 5: Full 360-Degree Annular Axial-Flexural (P-M) Interaction (ACI 318-19 §§22.2, 22.4, 21.2.2)
+            public (double areaIn2, double firstMomentIn3) CircleSegmentAreaAndFirstMoment(double radiusIn, double y0In)
+            {
+                if (radiusIn <= 0 || y0In >= radiusIn) return (0.0, 0.0);
+                if (y0In <= -radiusIn) return (Math.PI * radiusIn * radiusIn, 0.0);
+                double r2 = radiusIn * radiusIn;
+                double term = Math.Max(0.0, r2 - (y0In * y0In));
+                double area = (r2 * Math.Acos(Math.Max(-1.0, Math.Min(1.0, y0In / radiusIn)))) - (y0In * Math.Sqrt(term));
+                double q = (2.0 / 3.0) * Math.Pow(term, 1.5);
+                return (area, q);
+            }
+
+            public (double aIn, double yNaIn, double acIn2, double ccKips, double ycIn, double mcKipFt,
+                    double sumFsKips, double msKipFt, double pnKips, double mnKipFt, double dtIn,
+                    double epsT, double phi, double phiPnKips, double phiMnKipFt)
+                EvaluateAnnularPMAtNeutralAxis(double cIn, double roIn, double riIn, double roBarIn, double riBarIn,
+                    int numBarsPerFace, double barAreaIn2, double fcKsi, double fyKsi, double esKsi = 29000.0)
+            {
+                if (cIn <= 0 || roIn <= riIn || numBarsPerFace <= 0)
+                    return (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.90, 0, 0);
+
+                double beta1 = BetaOneFactor(fcKsi * 1000.0);
+                double a = beta1 * cIn;
+                double y0 = roIn - a;
+                double yNa = roIn - cIn;
+
+                var outSeg = CircleSegmentAreaAndFirstMoment(roIn, y0);
+                var inSeg = CircleSegmentAreaAndFirstMoment(riIn, y0);
+                double ac = Math.Max(0.0, outSeg.areaIn2 - inSeg.areaIn2);
+                double q = outSeg.firstMomentIn3 - inSeg.firstMomentIn3;
+                double yc = ac > 1e-9 ? q / ac : 0.0;
+                double cc = 0.85 * fcKsi * ac;
+                double mc = (cc * yc) / 12.0;
+
+                double sumFs = 0.0;
+                double sumMsIn = 0.0;
+                double dThetaRad = (2.0 * Math.PI) / numBarsPerFace;
+                double startRad = Math.PI / 2.0; // 90 deg at extreme compression face
+                double[] barRadii = new[] { roBarIn, riBarIn };
+
+                for (int rIdx = 0; rIdx < 2; rIdx++)
+                {
+                    double r = barRadii[rIdx];
+                    for (int i = 0; i < numBarsPerFace; i++)
+                    {
+                        double theta = startRad + (i * dThetaRad);
+                        double yi = r * Math.Sin(theta);
+                        double di = roIn - yi;
+                        double epsI = 0.003 * ((cIn - di) / cIn);
+                        double fsI = Math.Max(-fyKsi, Math.Min(fyKsi, esKsi * epsI));
+                        double fSi = (di <= a) ? barAreaIn2 * (fsI - (0.85 * fcKsi)) : barAreaIn2 * fsI;
+                        sumFs += fSi;
+                        sumMsIn += fSi * yi;
+                    }
+                }
+
+                double ms = sumMsIn / 12.0;
+                double pn = cc + sumFs;
+                double mn = Math.Abs(mc + ms);
+
+                double dt = roIn + roBarIn;
+                double epsT = 0.003 * ((dt - cIn) / cIn);
+                double epsTy = esKsi > 0 ? (fyKsi / esKsi) : 0.00207;
+                double phi;
+                if (epsT >= 0.005)
+                    phi = 0.90;
+                else if (epsT <= epsTy)
+                    phi = 0.65;
+                else
+                    phi = 0.65 + (0.25 * ((epsT - epsTy) / (0.005 - epsTy)));
+
+                double phiPn = phi * pn;
+                double phiMn = phi * mn;
+
+                return (R(a), R(yNa), R(ac), R(cc), R(yc), R(mc), R(sumFs), R(ms), R(pn), R(mn), R(dt), R(epsT), R(phi), R(phiPn), R(phiMn));
+            }
+
+            public (double cIn, double aIn, double yNaIn, double acIn2, double ccKips, double ycIn, double mcKipFt,
+                    double sumFsKips, double msKipFt, double pnKips, double mnKipFt, double dtIn,
+                    double epsT, double phi, double phiPnKips, double phiMnKipFt, double dcrPM)
+                SolveAnnularPMInteraction(double puTargetKips, double muDemandKipFt, double roIn, double riIn,
+                    double roBarIn, double riBarIn, int numBarsPerFace, double barAreaIn2, double fcKsi, double fyKsi, double esKsi = 29000.0)
+            {
+                double low = 0.25;
+                double high = Math.Max(4.0 * roIn, 300.0);
+
+                for (int i = 0; i < 80; i++)
+                {
+                    double mid = 0.5 * (low + high);
+                    var eval = EvaluateAnnularPMAtNeutralAxis(mid, roIn, riIn, roBarIn, riBarIn, numBarsPerFace, barAreaIn2, fcKsi, fyKsi, esKsi);
+                    if (eval.phiPnKips < puTargetKips)
+                        low = mid;
+                    else
+                        high = mid;
+                }
+
+                double cSolved = 0.5 * (low + high);
+                var res = EvaluateAnnularPMAtNeutralAxis(cSolved, roIn, riIn, roBarIn, riBarIn, numBarsPerFace, barAreaIn2, fcKsi, fyKsi, esKsi);
+                double dcr = res.phiMnKipFt > 0 ? R(muDemandKipFt / res.phiMnKipFt) : 0;
+
+                return (R(cSolved), res.aIn, res.yNaIn, res.acIn2, res.ccKips, res.ycIn, res.mcKipFt,
+                        res.sumFsKips, res.msKipFt, res.pnKips, res.mnKipFt, res.dtIn,
+                        res.epsT, res.phi, res.phiPnKips, res.phiMnKipFt, dcr);
+            }
+
+            public int RecommendedVerticalBarsPerFace(double dclFt, double twFt, double coverIn, double barDiamIn, double maxOuterSpacingIn = 12.0)
+            {
+                double roIn = ((dclFt + twFt) / 2.0) * 12.0;
+                double roBarIn = Math.Max(1.0, roIn - coverIn - (barDiamIn / 2.0));
+                double coIn = 2.0 * Math.PI * roBarIn;
+                double rawCount = coIn / Math.Max(1.0, maxOuterSpacingIn);
+                int mult4 = ((int)Math.Ceiling(rawCount / 4.0)) * 4;
+                return Math.Max(16, mult4);
+            }
+
+            public int RecommendedHoopRingsPerFace(double hwFt, double targetSpacingIn = 8.0)
+            {
+                if (hwFt <= 0 || targetSpacingIn <= 0) return 15;
+                return Math.Max(4, (int)Math.Ceiling((hwFt * 12.0) / targetSpacingIn) + 1);
+            }
+
+            // Step 6: Detailing, Development Length & Class B Tension Lap Splices (ACI 318-19 §§25.4.2, 25.5.2)
+            public double BarSizeFactorPsiS(string? barLabel)
+            {
+                return (barLabel ?? "#5").Trim() switch
+                {
+                    "#3" => 0.80,
+                    "#4" => 0.80,
+                    "#5" => 0.80,
+                    "#6" => 0.80,
+                    _ => 1.00
+                };
+            }
+
+            public double TensionDevelopmentLengthIn(double fyKsi, double fcPsi, double barDiamIn, double coverIn,
+                double barSpacingIn, double psiS, double psiT = 1.0, double psiE = 1.0, double lambda = 1.0, double ktr = 0.0)
+            {
+                if (fcPsi <= 0 || barDiamIn <= 0 || lambda <= 0) return 12.0;
+                double cbCover = coverIn + (barDiamIn / 2.0);
+                double cbSpacing = barSpacingIn > 0 ? (barSpacingIn / 2.0) : cbCover;
+                double cb = Math.Min(cbCover, cbSpacing);
+                double confRatio = Math.Min(2.5, Math.Max(0.5, (cb + ktr) / barDiamIn));
+                double ld = (3.0 / 40.0) * ((fyKsi * 1000.0) / (lambda * Math.Sqrt(fcPsi))) * ((psiT * psiE * psiS) / confRatio) * barDiamIn;
+                return R(Math.Max(12.0, ld));
+            }
+
+            public double AvailableFootingEmbedmentIn(double hfFt, double bottomCoverIn) => R((hfFt * 12.0) - bottomCoverIn);
+
+            public double ClassBLapSpliceIn(double ldIn) => R(1.3 * ldIn);
+
+            public double AdoptedLapSpliceIn(double lspIn) => Math.Ceiling(lspIn / 5.0) * 5.0;
+
             // 1) Rin = Rcl - B/2
             public double InnerRadiusOfFooting(double radiusToFoundationCenterline, double footingBaseWidth)
             {

@@ -99,7 +99,8 @@ namespace WaterTankTool_WFA.Entity
         public double? HoopSpacingProv { get; set; } // Provided hoop spacing sh (in), e.g. 13.5
         public string? HoopBarLabel { get; set; }    // Horizontal hoop bar label, e.g. "#4"
         public int? HoopBarCountPerFace { get; set; }// Horizontal hoop bars on each face, e.g. 8
-        public string? VertRebarCallout { get; set; }// e.g. "66 #4 EF"
-        public double? SlendernessK { get; set; }    // Effective length factor k (e.g. 1.0 or 2.0)
+        public string? VertRebarCallout { get; set; }// e.g. "72 #5 EF"
+        public double? SlendernessK { get; set; }    // Legacy effective length factor k
+        public int? ScSchemaVersion { get; set; }    // 3 = Final Updated Ring Wall (API 650 Annex B + Full Annular ACI 318-19)
     }
 }

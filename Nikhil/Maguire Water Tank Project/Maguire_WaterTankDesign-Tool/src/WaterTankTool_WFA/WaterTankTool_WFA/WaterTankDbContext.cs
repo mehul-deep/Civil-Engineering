@@ -322,7 +322,7 @@ public class WaterTankDbContext : DbContext
                     "FcPrime", "Fy", "Hef", "Hp", "GammaC", "PedestalSizeB", "PedestalSizeL", "PedestalAsProv", "FootingAsProv", "PhiCompression",
                     "ScPu", "ScMu", "ScVu", "ScDcl", "Hw", "ScBf", "ScHf", "TotalUpliftT", "ScFcPrime", "ScFy", "ScPhi", "ScGammaC", "ScGammaS",
                     "ScQa", "ScGammaSoil", "ScKa", "VertBarLabel", "VertBarArea", "VertBarCountPerFace",
-                    "HoopBarArea", "HoopSpacingProv", "HoopBarLabel", "HoopBarCountPerFace", "VertRebarCallout", "SlendernessK"
+                    "HoopBarArea", "HoopSpacingProv", "HoopBarLabel", "HoopBarCountPerFace", "VertRebarCallout", "SlendernessK", "ScSchemaVersion"
                 };
 
                 foreach (var col in columns)
@@ -331,7 +331,7 @@ public class WaterTankDbContext : DbContext
                     {
                         string sqlType = (col == "HoopBarLabel" || col == "VertRebarCallout" || col == "VertBarLabel")
                             ? "TEXT"
-                            : ((col == "VertBarCountPerFace" || col == "HoopBarCountPerFace") ? "INTEGER" : "REAL");
+                            : ((col == "VertBarCountPerFace" || col == "HoopBarCountPerFace" || col == "ScSchemaVersion") ? "INTEGER" : "REAL");
                         command.CommandText = $"ALTER TABLE RingWallEntity ADD COLUMN {col} {sqlType} NULL;";
                         command.ExecuteNonQuery();
                     }

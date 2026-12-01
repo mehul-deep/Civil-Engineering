@@ -500,20 +500,20 @@ namespace WaterTankTool_WFA.Output.SpheroidTank
             }
             else
             {
-                // Single-Column Only: Section 5 (Annular Concrete Ring Wall Stem - Steps 1 to 14 of Ringwallsinglelegdesign.pdf)
-                row = AddSectionHeader(ws, row, $"{nextSection++}. ANNULAR CONCRETE RING WALL FOUNDATION DESIGN (ACI 318-19 / PIP STE03020 - SINGLE-LEG)");
+                // Single-Column Only: Section 5 (Annular Concrete Ring Wall — Final Updated Ring Wall.pdf, API 650 Annex B + ACI 318-19)
+                row = AddSectionHeader(ws, row, $"{nextSection++}. ANNULAR CONCRETE RING WALL FOUNDATION DESIGN (API 650 ANNEX B / ACI 318-19 - SINGLE-LEG)");
                 var rwEq = new FoundationEquations.RingWallEquations();
                 var (puGov, muGov, vuGov) = new LoadService().GetGoverningLoads();
 
-                bool isUpdatedSchema = ringWall != null && ringWall.ScQa.HasValue;
+                bool isFinalSchema = ringWall != null && (ringWall.ScSchemaVersion ?? 0) >= 3;
 
-                double rwP = (isUpdatedSchema && ringWall!.ScPu.HasValue && ringWall.ScPu.Value > 0)
+                double rwP = (isFinalSchema && ringWall!.ScPu.HasValue && ringWall.ScPu.Value > 0)
                     ? ringWall.ScPu.Value
                     : (puGov > 0 ? puGov : (pu > 0 ? pu : (basePlate?.Pu ?? 1653.556)));
-                double rwMu = (isUpdatedSchema && ringWall!.ScMu.HasValue && ringWall.ScMu.Value > 0)
+                double rwMu = (isFinalSchema && ringWall!.ScMu.HasValue && ringWall.ScMu.Value > 0)
                     ? ringWall.ScMu.Value
                     : (muGov > 0 ? muGov : (mu > 0 ? mu : (basePlate?.OverturningMoment ?? 2903.3789)));
-                double rwVu = (isUpdatedSchema && ringWall!.ScVu.HasValue && ringWall.ScVu.Value > 0)
+                double rwVu = (isFinalSchema && ringWall!.ScVu.HasValue && ringWall.ScVu.Value > 0)
                     ? ringWall.ScVu.Value
                     : (vuGov > 0 ? vuGov : (vu > 0 ? vu : 53.43));
 
@@ -525,124 +525,155 @@ namespace WaterTankTool_WFA.Output.SpheroidTank
                 else if (anchorBolt != null && anchorBolt.Rb > 0)
                     coneDiamFt = Math.Round(2.0 * anchorBolt.Rb - 0.5, 2);
 
-                double dcl = (isUpdatedSchema && ringWall!.ScDcl.HasValue && ringWall.ScDcl.Value > 0) ? ringWall.ScDcl.Value : coneDiamFt;
-                double tw = (isUpdatedSchema && ringWall!.Trw > 0) ? ringWall.Trw : 2.0;
-                double hw = (isUpdatedSchema && ringWall!.Hw.HasValue && ringWall.Hw.Value > 0) ? ringWall.Hw.Value : 9.0;
-                double coverIn = (isUpdatedSchema && ringWall!.Cc > 0) ? ringWall.Cc : 2.0;
+                double dcl = (isFinalSchema && ringWall!.ScDcl.HasValue && ringWall.ScDcl.Value > 0) ? ringWall.ScDcl.Value : coneDiamFt;
+                double tw = (isFinalSchema && ringWall!.Trw > 0) ? ringWall.Trw : 2.0;
+                double hw = (isFinalSchema && ringWall!.Hw.HasValue && ringWall.Hw.Value > 0) ? ringWall.Hw.Value : 9.0;
+                double hfFt = (isFinalSchema && ringWall!.ScHf.HasValue && ringWall.ScHf.Value > 0) ? ringWall.ScHf.Value : 3.0;
+                double coverIn = (isFinalSchema && ringWall!.Cc > 0) ? ringWall.Cc : 3.0;
 
-                double fcPsi = (isUpdatedSchema && ringWall!.ScFcPrime.HasValue && ringWall.ScFcPrime.Value > 0)
+                double fcPsi = (isFinalSchema && ringWall!.ScFcPrime.HasValue && ringWall.ScFcPrime.Value > 0)
                     ? (ringWall.ScFcPrime.Value > 100 ? ringWall.ScFcPrime.Value : ringWall.ScFcPrime.Value * 1000.0)
                     : 4000.0;
                 double fcKsi = fcPsi / 1000.0;
-                double fyKsi = (isUpdatedSchema && ringWall!.ScFy.HasValue && ringWall.ScFy.Value > 0) ? ringWall.ScFy.Value : 60.0;
-                double gammaC = (isUpdatedSchema && ringWall!.ScGammaC.HasValue && ringWall.ScGammaC.Value > 0) ? ringWall.ScGammaC.Value : 150.0;
-                double gammaSoil = (isUpdatedSchema && ringWall!.ScGammaSoil.HasValue && ringWall.ScGammaSoil.Value > 0) ? ringWall.ScGammaSoil.Value : 125.0;
-                double ka = (isUpdatedSchema && ringWall!.ScKa.HasValue && ringWall.ScKa.Value > 0) ? ringWall.ScKa.Value : 0.30;
+                double fyKsi = (isFinalSchema && ringWall!.ScFy.HasValue && ringWall.ScFy.Value > 0) ? ringWall.ScFy.Value : 60.0;
+                double gammaC = (isFinalSchema && ringWall!.ScGammaC.HasValue && ringWall.ScGammaC.Value > 0) ? ringWall.ScGammaC.Value : 150.0;
+                double gammaSoil = (isFinalSchema && ringWall!.ScGammaSoil.HasValue && ringWall.ScGammaSoil.Value > 0) ? ringWall.ScGammaSoil.Value : 125.0;
+                double ka1 = (isFinalSchema && ringWall!.ScKa.HasValue && ringWall.ScKa.Value > 0) ? ringWall.ScKa.Value : 0.30;
+                double ka2 = 0.50;
 
-                string vertBarLbl = (isUpdatedSchema && !string.IsNullOrWhiteSpace(ringWall!.VertBarLabel)) ? ringWall.VertBarLabel! : "#4";
-                double vertBarArea = (isUpdatedSchema && ringWall!.VertBarArea.HasValue && ringWall.VertBarArea.Value > 0) ? ringWall.VertBarArea.Value : 0.20;
-                int vertCount = (isUpdatedSchema && ringWall!.VertBarCountPerFace.HasValue && ringWall.VertBarCountPerFace.Value > 0)
+                string vertBarLbl = (isFinalSchema && !string.IsNullOrWhiteSpace(ringWall!.VertBarLabel)) ? ringWall.VertBarLabel! : "#5";
+                double vertBarArea = (isFinalSchema && ringWall!.VertBarArea.HasValue && ringWall.VertBarArea.Value > 0) ? ringWall.VertBarArea.Value : 0.31;
+                double dbVertIn = rwEq.BarDiameterFromLabelIn(vertBarLbl);
+                int vertCount = (isFinalSchema && ringWall!.VertBarCountPerFace.HasValue && ringWall.VertBarCountPerFace.Value > 0)
                     ? ringWall.VertBarCountPerFace.Value
-                    : (int)Math.Round(Math.PI * dcl);
+                    : rwEq.RecommendedVerticalBarsPerFace(dcl, tw, coverIn, dbVertIn, 12.0);
 
-                string hoopBarLbl = (isUpdatedSchema && !string.IsNullOrWhiteSpace(ringWall!.HoopBarLabel)) ? ringWall.HoopBarLabel! : "#4";
-                double hoopBarArea = (isUpdatedSchema && ringWall!.HoopBarArea.HasValue && ringWall.HoopBarArea.Value > 0) ? ringWall.HoopBarArea.Value : 0.20;
-                int hoopCount = (isUpdatedSchema && ringWall!.HoopBarCountPerFace.HasValue && ringWall.HoopBarCountPerFace.Value > 0) ? ringWall.HoopBarCountPerFace.Value : 8;
+                string hoopBarLbl = (isFinalSchema && !string.IsNullOrWhiteSpace(ringWall!.HoopBarLabel)) ? ringWall.HoopBarLabel! : "#5";
+                double hoopBarArea = (isFinalSchema && ringWall!.HoopBarArea.HasValue && ringWall.HoopBarArea.Value > 0) ? ringWall.HoopBarArea.Value : 0.31;
+                double dbHoopIn = rwEq.BarDiameterFromLabelIn(hoopBarLbl);
+                int hoopCount = (isFinalSchema && ringWall!.HoopBarCountPerFace.HasValue && ringWall.HoopBarCountPerFace.Value > 1)
+                    ? ringWall.HoopBarCountPerFace.Value
+                    : rwEq.RecommendedHoopRingsPerFace(hw, 8.0);
 
+                // Step 1: Geometry & Self-Weight
                 double doFt = rwEq.OuterDiameterFt(dcl, tw);
                 double diFt = rwEq.InnerDiameterFt(dcl, tw);
                 double roFt = rwEq.OuterRadiusFromDiamFt(doFt);
                 double riFt = rwEq.InnerRadiusFromDiamFt(diFt);
-                double rclFt = rwEq.CenterlineRadiusFromDiamFt(dcl);
-                double awFt2 = rwEq.RingWallCrossSectionalAreaFt2(doFt, diFt);
-                double vwFt3 = rwEq.RingWallVolumeFt3(awFt2, hw);
-                double wwKips = rwEq.RingWallWeightKips(vwFt3, gammaC);
+                double rmFt = rwEq.CenterlineRadiusFromDiamFt(dcl);
+                double roIn = roFt * 12.0;
+                double riIn = riFt * 12.0;
+                double agFt2 = rwEq.RingWallCrossSectionalAreaFt2(doFt, diFt);
+                double agIn2 = rwEq.AnnularGrossAreaIn2(doFt, diFt);
+                double vwFt3 = rwEq.AnnularVolumeExactFt3(agFt2, hw);
+                double wwKips = rwEq.AnnularWeightKips(vwFt3, gammaC);
+                double wwFactored = Math.Round(1.2 * wwKips, 3);
+                double puTotalKips = rwP + wwFactored;
+                bool apiGeomPass = tw >= 1.0 && fcPsi >= 3000.0;
 
-                double w0 = rwEq.AverageAxialLineReactionKipPerFt(rwP, rclFt);
-                double wM = rwEq.MomentInducedLineReactionKipPerFt(rwMu, rclFt);
-                double wMaxNoSw = rwEq.MaxVerticalLineLoadNoSwKipPerFt(w0, wM);
-                double wMinNoSw = rwEq.MinVerticalLineLoadNoSwKipPerFt(w0, wM);
-                double perimC = rwEq.CenterlineCircumferenceFt(rclFt);
-                double wSw = rwEq.UnfactoredSelfWeightPerFt(tw, hw, gammaC);
-                double wSwU = rwEq.FactoredSelfWeightPerFt(wSw, 1.2);
-                double wMax = rwEq.MaxVerticalLineLoadWithSwKipPerFt(w0, wSwU, wM);
-                double wMin = rwEq.MinVerticalLineLoadWithSwKipPerFt(w0, wSwU, wM);
+                // Step 2: Annular Section Properties & Elastic Stresses
+                double eccFt = rwEq.AnnularLoadEccentricityFt(rwMu, rwP);
+                double eccIn = rwEq.AnnularLoadEccentricityIn(rwMu, rwP);
+                double ixFt4 = rwEq.AnnularMomentOfInertiaFt4(roFt, riFt);
+                double ixIn4 = rwEq.AnnularMomentOfInertiaIn4(roFt, riFt);
+                double sxFt3 = rwEq.AnnularSectionModulusFt3(ixFt4, roFt);
+                double kernIn = rwEq.AnnularKernRadiusIn(ixIn4, agIn2, roIn);
+                double faKsf = rwEq.AnnularAverageAxialStressKsf(rwP, agFt2);
+                double fbKsf = rwEq.AnnularBendingStressKsf(rwMu, sxFt3);
+                double fmaxKsf = rwEq.AnnularMaxStressKsf(faKsf, fbKsf);
+                double fminKsf = rwEq.AnnularMinStressKsf(faKsf, fbKsf);
+                double fmaxPsi = rwEq.KsfToPsi(fmaxKsf);
+                double fminPsi = rwEq.KsfToPsi(fminKsf);
 
-                double agIn2 = rwEq.GrossAreaPerFootStripIn2(tw);
-                double sigmaMaxSw = rwEq.AxialCompressiveStressPsi(wMax, agIn2);
-                double sigmaMaxNoSw = rwEq.AxialCompressiveStressPsi(wMaxNoSw, agIn2);
+                // Step 3: Lateral Earth Pressure & Circumferential Hoop Tension (Case 1 & Case 2)
+                double sigmaVMaxPsf = rwEq.MaxVerticalSoilPressurePsf(gammaSoil, hw);
+                double ph1Psf = rwEq.LateralEarthPressureCasePsf(ka1, gammaSoil, hw);
+                double ph2Psf = rwEq.LateralEarthPressureCasePsf(ka2, gammaSoil, hw);
+                double fh1KipFt = rwEq.ResultantLateralForceCaseKipPerFt(ph1Psf, hw);
+                double fh2KipFt = rwEq.ResultantLateralForceCaseKipPerFt(ph2Psf, hw);
+                double th1KipFt = rwEq.CircumferentialHoopTensionCaseKipPerFt(ph1Psf, rmFt);
+                double th2KipFt = rwEq.CircumferentialHoopTensionCaseKipPerFt(ph2Psf, rmFt);
+                double ashLoad1 = rwEq.RequiredHoopSteelLoadBasedIn2PerFt(th1KipFt, fyKsi, 0.90);
+                double ashLoad2 = rwEq.RequiredHoopSteelLoadBasedIn2PerFt(th2KipFt, fyKsi, 0.90);
+                double ashMinWall = rwEq.ApiMinHorizontalSteelTotalIn2(tw, hw);
+                double ashMin1Ft = rwEq.ApiMinHorizontalSteelPerFtIn2(tw);
+                double ashGov1Ft = Math.Max(ashMin1Ft, Math.Max(ashLoad1, ashLoad2));
+                double sHoopThIn = rwEq.TheoreticalHorizontalSpacingIn(hoopBarArea, ashGov1Ft);
+                double hEffIn = rwEq.EffectiveWallHeightForHoopsIn(hw, coverIn, dbHoopIn);
+                int nHoopSpacesMin = rwEq.RequiredMinHoopSpaces(hEffIn, sHoopThIn);
+                int nHoopFaceMin = nHoopSpacesMin + 1;
 
-                double svIn = rwEq.VerticalBarSpacingIn(dcl, vertCount);
-                double asvIn2 = rwEq.VerticalSteelAreaPerFtStripIn2(vertBarArea, svIn);
-                double rhoV = rwEq.VerticalReinforcementRatio(asvIn2, agIn2);
-                double asvMinIn2 = rwEq.MinimumVerticalSteelAreaIn2(agIn2, 0.0012);
-                bool vertPass = asvIn2 >= asvMinIn2;
+                // Step 4: Vertical Bending Moment, Shear & Vertical Reinforcement
+                double m1Svc = rwEq.ServiceCantileverMomentCaseKipFtPerFt(ph1Psf, hw);
+                double m2Svc = rwEq.ServiceCantileverMomentCaseKipFtPerFt(ph2Psf, hw);
+                double mu1Fact = rwEq.FactoredCantileverMomentCaseKipFtPerFt(m1Svc, 1.6);
+                double mu2Fact = rwEq.FactoredCantileverMomentCaseKipFtPerFt(m2Svc, 1.6);
+                double dExactIn = rwEq.WallEffectiveDepthIn(tw, coverIn, dbVertIn);
+                double dDesignIn = rwEq.WallEffectiveDepthDesignIn(dExactIn);
+                double asReq1 = rwEq.RequiredFlexuralSteelPerFtIn2(mu1Fact, dDesignIn, fcKsi, fyKsi, 12.0, 0.90);
+                double asReq2 = rwEq.RequiredFlexuralSteelPerFtIn2(mu2Fact, dDesignIn, fcKsi, fyKsi, 12.0, 0.90);
+                double asvMinTotal = rwEq.ApiMinVerticalSteelTotalIn2(agIn2);
+                double asvMin1Ft = rwEq.ApiMinVerticalSteelPerFtIn2(tw);
 
-                double shIn = rwEq.HorizontalTributarySpacingIn(hw, hoopCount);
-                double rhoH = rwEq.HorizontalReinforcementRatio(hoopBarArea, tw, shIn);
-                double ashMinIn2 = rwEq.MinimumHorizontalSteelInTributaryStripIn2(tw, shIn, 0.0020);
-                double shMaxReqIn = rwEq.RequiredMaxHorizontalSpacingIn(hoopBarArea, tw, 0.0020);
+                double roBarIn = roIn - coverIn - (dbVertIn / 2.0);
+                double riBarIn = riIn + coverIn + (dbVertIn / 2.0);
+                double soIn = (2.0 * Math.PI * roBarIn) / vertCount;
+                double siIn = (2.0 * Math.PI * riBarIn) / vertCount;
+                int vertTotal = vertCount * 2;
+                double asVertTotal = vertTotal * vertBarArea;
+                double rhoG = agIn2 > 0 ? (asVertTotal / agIn2) : 0;
+                bool vertMinPass = asVertTotal >= asvMinTotal;
 
-                double paMaxPsf = rwEq.MaxActiveEarthPressurePsf(ka, gammaSoil, hw);
-                double faKipFt = rwEq.UnfactoredLateralSoilForceKipPerFt(ka, gammaSoil, hw);
-                double maKipFt = rwEq.UnfactoredSoilCantileverMomentKipFtPerFt(faKipFt, hw);
-                double fauKipFt = rwEq.FactoredLateralSoilForceKipPerFt(faKipFt, 1.6);
-                double mauKipFt = rwEq.FactoredSoilCantileverMomentKipFtPerFt(maKipFt, 1.6);
+                double sFlexEval = Math.Max(12.0, soIn);
+                double asTensionFace1Ft = vertBarArea * (12.0 / sFlexEval);
+                var localFlex = rwEq.PreliminaryFlexuralStrengthPerFt(asTensionFace1Ft, dDesignIn, fcKsi, fyKsi, 12.0, 0.90);
+                double localFlexCD = mu2Fact > 0 ? (localFlex.phiMnKipFt / mu2Fact) : 0;
+                bool localFlexPass = localFlex.phiMnKipFt >= mu2Fact;
 
-                double eLimIn = rwEq.MiddleThirdEccentricityLimitIn(tw);
-                double eIn = rwEq.AppliedLoadEccentricityIn(mauKipFt, wMax);
-                bool eccPass = eIn <= eLimIn;
+                double vu2Fact = Math.Round(1.6 * fh2KipFt, 3);
+                var localShear = rwEq.PreliminaryOneWayShearCapacityKipPerFt(fcPsi, dDesignIn, 12.0, 1.0, 0.75);
+                bool localShearPass = localShear.phiVcKips >= vu2Fact;
 
-                double lambdaH = rwEq.GeometricHeightToThicknessRatio(hw, tw);
-                double rIn = rwEq.WeakAxisRadiusOfGyrationIn(tw);
-                double klr1 = rwEq.SlendernessRatioKlr(1.0, hw, rIn);
-                double klr2 = rwEq.SlendernessRatioKlr(2.0, hw, rIn);
+                // Step 5: Full Annular P-M Interaction (With & Without Self-Weight)
+                var pmWithSw = rwEq.SolveAnnularPMInteraction(puTotalKips, rwMu, roIn, riIn, roBarIn, riBarIn, vertCount, vertBarArea, fcKsi, fyKsi, 29000.0);
+                var pmNoSw = rwEq.SolveAnnularPMInteraction(rwP, rwMu, roIn, riIn, roBarIn, riBarIn, vertCount, vertBarArea, fcKsi, fyKsi, 29000.0);
+                bool pmPass = pmWithSw.dcrPM <= 1.0 && pmWithSw.phiMnKipFt >= rwMu;
 
-                double pn1 = rwEq.NominalWallAxialStrengthKips(fcKsi, agIn2, 1.0, hw, tw);
-                double phiPn1 = rwEq.DesignWallAxialStrengthKips(pn1, 0.65);
-                double dcrAxial1 = rwEq.WallAxialDcr(wMax, phiPn1);
+                // Step 6: Detailing, Development Length & Class B Lap Splices
+                int hoopTotalRings = hoopCount * 2;
+                double sHoopActualIn = hoopCount > 1 ? (hEffIn / (hoopCount - 1)) : hEffIn;
+                double ashProv1Ft = sHoopActualIn > 0 ? (2.0 * hoopBarArea * (12.0 / sHoopActualIn)) : 0;
+                bool hoopPass = ashProv1Ft >= ashGov1Ft && hoopCount >= nHoopFaceMin;
 
-                double pn2 = rwEq.NominalWallAxialStrengthKips(fcKsi, agIn2, 2.0, hw, tw);
-                double phiPn2 = rwEq.DesignWallAxialStrengthKips(pn2, 0.65);
-                double dcrAxial2 = rwEq.WallAxialDcr(wMax, phiPn2);
-                bool axialPass = dcrAxial1 <= 1.0 && dcrAxial2 <= 1.0;
+                double psiSVert = rwEq.BarSizeFactorPsiS(vertBarLbl);
+                double psiSHoop = rwEq.BarSizeFactorPsiS(hoopBarLbl);
+                double ldVertIn = rwEq.TensionDevelopmentLengthIn(fyKsi, fcPsi, dbVertIn, coverIn, Math.Min(soIn, siIn), psiSVert, 1.0, 1.0, 1.0, 0.0);
+                double ldHoopIn = rwEq.TensionDevelopmentLengthIn(fyKsi, fcPsi, dbHoopIn, coverIn, sHoopActualIn, psiSHoop, 1.30, 1.0, 1.0, 0.0);
+                double lAvailFootingIn = rwEq.AvailableFootingEmbedmentIn(hfFt, coverIn);
+                bool anchorPass = lAvailFootingIn >= ldVertIn;
+                double lspVertCalc = rwEq.ClassBLapSpliceIn(ldVertIn);
+                double lspVertAdopt = rwEq.AdoptedLapSpliceIn(lspVertCalc);
+                double lspHoopCalc = rwEq.ClassBLapSpliceIn(ldHoopIn);
+                double lspHoopAdopt = rwEq.AdoptedLapSpliceIn(lspHoopCalc);
 
-                double nThetaMax = rwEq.MaxCircumferentialHoopForceKipPerFt(paMaxPsf, rclFt);
-                double sigmaThetaKsf = rwEq.CircumferentialCompressiveStressKsf(nThetaMax, tw);
-                double sigmaThetaPsi = rwEq.CircumferentialCompressiveStressPsi(sigmaThetaKsf);
+                bool rwAllPass = apiGeomPass && vertMinPass && localFlexPass && localShearPass && pmPass && hoopPass && anchorPass;
 
-                double dbVertIn = rwEq.BarDiameterFromLabelIn(vertBarLbl);
-                double dIn = rwEq.WallEffectiveDepthIn(tw, coverIn, dbVertIn);
-                double dPrimeIn = coverIn + (dbVertIn / 2.0);
-                double bwIn = 12.0;
-                double rhoW = rwEq.WallShearReinforcementRatio(asvIn2, bwIn, dIn);
-                double lambdaS = rwEq.WallSizeEffectFactorSqrt(dIn);
-                double nuOver6Ag = rwEq.AxialCompressionShearTermPsi(wMax, agIn2);
-                double vcKips = rwEq.NominalOutOfPlaneShearKips(fcPsi, lambdaS, rhoW, nuOver6Ag, bwIn, dIn, 1.0);
-                double phiVcKips = rwEq.DesignOutOfPlaneShearKips(vcKips, 0.75);
-                double dcrShear = rwEq.OutOfPlaneShearDcr(fauKipFt, phiVcKips);
-                bool shearPass = dcrShear <= 1.0;
-
-                double hIn = tw * 12.0;
-                double asFace = asvIn2 / 2.0;
-                var step13 = rwEq.SolveCombinedAxialFlexuralStrength(wMax, mauKipFt, bwIn, hIn, dPrimeIn, dIn, asFace, fcKsi, fyKsi, 29000.0);
-                bool pmPass = step13.dcrM <= 1.0;
-                bool rwAllPass = tw >= 1.0 && vertPass && eccPass && axialPass && shearPass && pmPass;
-
-                row = AddDataRow(ws, row, "Diameters D_CL / Do / Di (ft)", $"{dcl:F2} / {doFt:F2} / {diFt:F2}", "Radii R_CL / Ro / Ri (ft)", $"{rclFt:F2} / {roFt:F2} / {riFt:F2}");
-                row = AddDataRow(ws, row, "Ringwall Width tw / Height Hw (ft)", $"{tw:F2} ({hIn:F0} in) / {hw:F2}", "Area Aw (ft²) / Vol Vw (ft³) / Wt Ww (k)", $"{awFt2:F2} / {vwFt3:F2} / {wwKips:F2}");
-                row = AddDataRow(ws, row, "Line Reactions w0 / wM (kip/ft)", $"{w0:F2} / {wM:F2}", "Line Load (No-SW) w_max,0 / w_min,0", $"{wMaxNoSw:F2} / {wMinNoSw:F2}");
-                row = AddDataRow(ws, row, "Perim C (ft) / w_sw / w_sw,u (kip/ft)", $"{perimC:F3} / {wSw:F2} / {wSwU:F2}", "Line Load (With-SW) w_max / w_min", $"{wMax:F2} / {wMin:F2}");
-                row = AddDataRow(ws, row, "Strip Gross Area Ag (in²/ft)", Math.Round(agIn2, 0), "Axial Stress σ_max (With-SW / No-SW)", $"{sigmaMaxSw:F1} psi / {sigmaMaxNoSw:F1} psi");
-                row = AddDataRow(ws, row, "Vertical Bars / Spacing sv / As,v", $"({vertCount}) {vertBarLbl} EF / {svIn:F1}\" / {asvIn2:F2} in²", "Vertical Ratio ρv / Min As,min", $"{rhoV:F6} / {asvMinIn2:F4} in² ({(vertPass ? "PASS" : "FAIL")})");
-                row = AddDataRow(ws, row, "Horizontal Hoop Bars / Spacing sh / ρh", $"({hoopCount}) {hoopBarLbl} EF / {shIn:F1}\" / {rhoH:F6}", "Hoop Ash,min / Req Max Spacing sh,max", $"{ashMinIn2:F3} in² / {shMaxReqIn:F2} in");
-                row = AddDataRow(ws, row, "Soil Pressure pa,max (psf) / Fa / Ma", $"{paMaxPsf:F1} / {faKipFt:F3} k / {maKipFt:F3} k-ft", "Factored Soil (1.6H) Fa,u / Ma,u", $"{fauKipFt:F3} k/ft / {mauKipFt:F3} k-ft/ft");
-                row = AddDataRow(ws, row, "Eccentricity e vs Middle-Third e_lim", $"{eIn:F3} in < {eLimIn:F1} in ({(eccPass ? "PASS" : "FAIL")})", "Slenderness λh / r (in) / klc/r (k=1 / k=2)", $"{lambdaH:F2} / {rIn:F3}\" / {klr1:F2} / {klr2:F2}");
-                row = AddDataRow(ws, row, "Nominal Axial Pn (k=1.0 / k=2.0) (kip)", $"{pn1:F2} / {pn2:F2}", "Design Axial φPn (k=1.0 / k=2.0) (kip)", $"{phiPn1:F2} / {phiPn2:F2}");
-                row = AddDataRow(ws, row, "Axial Compression DCR (k=1.0 / k=2.0)", $"{dcrAxial1 * 100.0:F2}% / {dcrAxial2 * 100.0:F2}%", "Soil Hoop Force Nθ,max / Stress σθ", $"{nThetaMax:F3} k/ft / {sigmaThetaKsf:F3} ksf ({sigmaThetaPsi:F1} psi)");
-                row = AddDataRow(ws, row, "Out-of-Plane Shear Vc / φVc (kip)", $"{vcKips:F2} / {phiVcKips:F2}", "Out-of-Plane Shear DCR_V", $"{dcrShear * 100.0:F1}% ({(shearPass ? "PASS" : "FAIL")})");
-                row = AddDataRow(ws, row, "Combined P-M NA c / εt / φ", $"{step13.cIn:F2} in / {step13.epsT:F4} / {step13.phi:F2}", "Combined P-M Pn / Mn / φMn", $"{step13.pnKips:F2} k / {step13.mnKipFt:F2} / {step13.phiMnKipFt:F2} k-ft");
-                row = AddDataRow(ws, row, "Combined P-M Interaction DCR_M", $"{step13.dcrM * 100.0:F2}% ({(pmPass ? "PASS" : "FAIL")})", "Ring Wall Design Status", rwAllPass ? "PASS / OK" : "CHECK RING WALL");
+                row = AddDataRow(ws, row, "Diameters D_CL / Do / Di (ft)", $"{dcl:F2} / {doFt:F2} / {diFt:F2}", "Radii Rm / Ro / Ri (ft)", $"{rmFt:F2} / {roFt:F2} / {riFt:F2}");
+                row = AddDataRow(ws, row, "Wall Thickness tw / Height Hw (ft)", $"{tw:F2} ({tw * 12:F0} in) / {hw:F2}", "Gross Area Ag (ft² / in²)", $"{agFt2:F2} ft² / {agIn2:N2} in²");
+                row = AddDataRow(ws, row, "Volume Vw (ft³) / Self-Wt Ww (kips)", $"{vwFt3:N2} / {wwKips:F2} (1.2Ww = {wwFactored:F2})", "Factored Axial Pu / Pu,total (kips)", $"{rwP:N2} / {puTotalKips:N2}");
+                row = AddDataRow(ws, row, "Eccentricity e vs Kern Radius k (in)", $"{eccFt:F3}' ({eccIn:F2}\") vs {kernIn:F2}\"", "Annular Ix (ft⁴) / Section Mod Sx (ft³)", $"{ixFt4:N2} / {sxFt3:N2}");
+                row = AddDataRow(ws, row, "Elastic Stress fa / fb (ksf)", $"{faKsf:F3} / {fbKsf:F3}", "Max / Min Concrete Stress (ksf / psi)", $"{fmaxKsf:F3} / {fminKsf:F3} ksf ({fmaxPsi:F2} / {fminPsi:F2} psi)");
+                row = AddDataRow(ws, row, "Soil Pressure σv / ph1 / ph2 (psf)", $"{sigmaVMaxPsf:N0} / {ph1Psf:F1} / {ph2Psf:F1}", "Lateral Force Fh1 / Fh2 (kip/ft)", $"{fh1KipFt:F3} / {fh2KipFt:F3}");
+                row = AddDataRow(ws, row, "Hoop Tension Th1 / Th2 (kip/ft)", $"{th1KipFt:F3} / {th2KipFt:F3}", "Hoop Load Steel (K1 / K2) (in²/ft)", $"{ashLoad1:F4} / {ashLoad2:F4}");
+                row = AddDataRow(ws, row, "API Min Hoop As,h,min / Gov (in²/ft)", $"{ashMin1Ft:F3} ({ashMinWall:F2} in² tot) / {ashGov1Ft:F3}", "Prelim. Hoop sth / Min Rings per Face", $"{sHoopThIn:F2} in / {nHoopFaceMin} EF ({nHoopFaceMin * 2} tot)");
+                row = AddDataRow(ws, row, "Cantilever Service M1 / M2 (k-ft/ft)", $"{m1Svc:F3} / {m2Svc:F3}", "Factored Moment Mu1 / Mu2 (1.6H)", $"{mu1Fact:F3} / {mu2Fact:F3} kip-ft/ft");
+                row = AddDataRow(ws, row, "Eff. Depth d / As,req (K1 / K2)", $"{dDesignIn:F1}\" ({dExactIn:F2}\") / {asReq1:F4} / {asReq2:F4} in²/ft", "API Min Vert As,v,min / Ratio ρg", $"{asvMinTotal:F2} in² ({asvMin1Ft:F3}/ft) / {rhoG * 100.0:F4}%");
+                row = AddDataRow(ws, row, "Local Flexure φMn / C-D Ratio (K2)", $"{localFlex.phiMnKipFt:F2} kip-ft/ft / C/D = {localFlexCD:F2} ({(localFlexPass ? "PASS" : "FAIL")})", "Local Shear Vu2 vs Vc / φVc (kip/ft)", $"{vu2Fact:F2} vs {localShear.vcKips:F2} / {localShear.phiVcKips:F2} ({(localShearPass ? "PASS" : "FAIL")})");
+                row = AddDataRow(ws, row, "Annular P-M Solved c / a / εt / φ", $"{pmWithSw.cIn:F3}\" / {pmWithSw.aIn:F3}\" / {pmWithSw.epsT:F5} / {pmWithSw.phi:F2}", "Annular Comp. Ac / Cc / yc / Mc", $"{pmWithSw.acIn2:N2} in² / {pmWithSw.ccKips:N2} k / {pmWithSw.ycIn:F2}\" / {pmWithSw.mcKipFt:N2} k-ft");
+                row = AddDataRow(ws, row, "Annular Steel ΣFsi / Ms / Pn / Mn", $"{pmWithSw.sumFsKips:N2} k / {pmWithSw.msKipFt:N2} / {pmWithSw.pnKips:N2} k / {pmWithSw.mnKipFt:N2} k-ft", "Annular Design φPn / φMn / DCR", $"{pmWithSw.phiPnKips:N2} k / {pmWithSw.phiMnKipFt:N2} k-ft / {pmWithSw.dcrPM * 100.0:F2}% ({(pmPass ? "PASS" : "FAIL")})");
+                row = AddDataRow(ws, row, "No-SW Sensitivity c / φMn / DCR", $"{pmNoSw.cIn:F3}\" / {pmNoSw.phiMnKipFt:N2} k-ft / {pmNoSw.dcrPM * 100.0:F2}%", "Vertical Rebar Detailing (Outer / Inner)", $"{vertCount} {vertBarLbl} EF ({vertTotal} tot, {asVertTotal:F2} in²) @ {soIn:F2}\" / {siIn:F2}\"");
+                row = AddDataRow(ws, row, "Horizontal Hoop Rings Detailing", $"{hoopCount} {hoopBarLbl} EF ({hoopTotalRings} rings) @ {sHoopActualIn:F2}\" ({ashProv1Ft:F3} in²/ft)", "Dev. Length ld,v / ld,h / Footing Avail", $"{ldVertIn:F2}\" / {ldHoopIn:F2}\" / {lAvailFootingIn:F1}\" ({(anchorPass ? "PASS" : "FAIL")})");
+                row = AddDataRow(ws, row, "Class B Lap Splice Vert / Hoop (in)", $"V: {lspVertCalc:F2}\" (Adopt {lspVertAdopt:F0}\") / H: {lspHoopCalc:F2}\" (Adopt {lspHoopAdopt:F0}\")", "Ring Wall Design Status", rwAllPass ? "PASS / OK" : "CHECK RING WALL");
                 row++;
             }
 
