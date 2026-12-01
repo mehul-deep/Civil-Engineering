@@ -525,10 +525,14 @@ namespace WaterTankTool_WFA.Output.SpheroidTank
                 else if (anchorBolt != null && anchorBolt.Rb > 0)
                     coneDiamFt = Math.Round(2.0 * anchorBolt.Rb - 0.5, 2);
 
-                double dcl = (isFinalSchema && ringWall!.ScDcl.HasValue && ringWall.ScDcl.Value > 0) ? ringWall.ScDcl.Value : coneDiamFt;
-                double tw = (isFinalSchema && ringWall!.Trw > 0) ? ringWall.Trw : 2.0;
+                double dcl = coneDiamFt > 0 ? coneDiamFt : ((isFinalSchema && ringWall!.ScDcl.HasValue && ringWall.ScDcl.Value > 0) ? ringWall.ScDcl.Value : 21.0);
+                double tw = (basePlate?.Wrw.HasValue == true && basePlate.Wrw.Value >= 1.0)
+                    ? basePlate.Wrw.Value
+                    : ((isFinalSchema && ringWall!.Trw >= 1.0) ? ringWall.Trw : 2.0);
                 double hw = (isFinalSchema && ringWall!.Hw.HasValue && ringWall.Hw.Value > 0) ? ringWall.Hw.Value : 9.0;
-                double hfFt = (isFinalSchema && ringWall!.ScHf.HasValue && ringWall.ScHf.Value > 0) ? ringWall.ScHf.Value : 3.0;
+                double hfFt = (footing?.FootingThickness.HasValue == true && footing.FootingThickness.Value > 0)
+                    ? (footing.FootingThickness.Value / 12.0)
+                    : ((isFinalSchema && ringWall!.ScHf.HasValue && ringWall.ScHf.Value > 0) ? ringWall.ScHf.Value : 3.0);
                 double coverIn = (isFinalSchema && ringWall!.Cc > 0) ? ringWall.Cc : 3.0;
 
                 double fcPsi = (isFinalSchema && ringWall!.ScFcPrime.HasValue && ringWall.ScFcPrime.Value > 0)
@@ -544,16 +548,10 @@ namespace WaterTankTool_WFA.Output.SpheroidTank
                 string vertBarLbl = (isFinalSchema && !string.IsNullOrWhiteSpace(ringWall!.VertBarLabel)) ? ringWall.VertBarLabel! : "#5";
                 double vertBarArea = (isFinalSchema && ringWall!.VertBarArea.HasValue && ringWall.VertBarArea.Value > 0) ? ringWall.VertBarArea.Value : 0.31;
                 double dbVertIn = rwEq.BarDiameterFromLabelIn(vertBarLbl);
-                int vertCount = (isFinalSchema && ringWall!.VertBarCountPerFace.HasValue && ringWall.VertBarCountPerFace.Value > 0)
-                    ? ringWall.VertBarCountPerFace.Value
-                    : rwEq.RecommendedVerticalBarsPerFace(dcl, tw, coverIn, dbVertIn, 12.0);
 
                 string hoopBarLbl = (isFinalSchema && !string.IsNullOrWhiteSpace(ringWall!.HoopBarLabel)) ? ringWall.HoopBarLabel! : "#5";
                 double hoopBarArea = (isFinalSchema && ringWall!.HoopBarArea.HasValue && ringWall.HoopBarArea.Value > 0) ? ringWall.HoopBarArea.Value : 0.31;
                 double dbHoopIn = rwEq.BarDiameterFromLabelIn(hoopBarLbl);
-                int hoopCount = (isFinalSchema && ringWall!.HoopBarCountPerFace.HasValue && ringWall.HoopBarCountPerFace.Value > 1)
-                    ? ringWall.HoopBarCountPerFace.Value
-                    : rwEq.RecommendedHoopRingsPerFace(hw, 8.0);
 
                 // Step 1: Geometry & Self-Weight
                 double doFt = rwEq.OuterDiameterFt(dcl, tw);
@@ -569,7 +567,7 @@ namespace WaterTankTool_WFA.Output.SpheroidTank
                 double wwKips = rwEq.AnnularWeightKips(vwFt3, gammaC);
                 double wwFactored = Math.Round(1.2 * wwKips, 3);
                 double puTotalKips = rwP + wwFactored;
-                bool apiGeomPass = tw >= 1.0 && fcPsi >= 3000.0;
+                bool apiGeomPass = tw >= 1.0 && hw >= 2.0 && fcPsi >= 3000.0;
 
                 // Step 2: Annular Section Properties & Elastic Stresses
                 double eccFt = rwEq.AnnularLoadEccentricityFt(rwMu, rwP);
@@ -614,6 +612,8 @@ namespace WaterTankTool_WFA.Output.SpheroidTank
                 double asReq2 = rwEq.RequiredFlexuralSteelPerFtIn2(mu2Fact, dDesignIn, fcKsi, fyKsi, 12.0, 0.90);
                 double asvMinTotal = rwEq.ApiMinVerticalSteelTotalIn2(agIn2);
                 double asvMin1Ft = rwEq.ApiMinVerticalSteelPerFtIn2(tw);
+                double asReqFlexGov = Math.Max(asReq1, asReq2);
+                int vertCount = rwEq.AutoVerticalBarsPerFace(dcl, tw, coverIn, dbVertIn, vertBarArea, 12.0, asReqFlexGov);
 
                 double roBarIn = roIn - coverIn - (dbVertIn / 2.0);
                 double riBarIn = riIn + coverIn + (dbVertIn / 2.0);
@@ -624,13 +624,14 @@ namespace WaterTankTool_WFA.Output.SpheroidTank
                 double rhoG = agIn2 > 0 ? (asVertTotal / agIn2) : 0;
                 bool vertMinPass = asVertTotal >= asvMinTotal;
 
+                double muGovLocal = Math.Max(mu1Fact, mu2Fact);
                 double sFlexEval = Math.Max(12.0, soIn);
                 double asTensionFace1Ft = vertBarArea * (12.0 / sFlexEval);
                 var localFlex = rwEq.PreliminaryFlexuralStrengthPerFt(asTensionFace1Ft, dDesignIn, fcKsi, fyKsi, 12.0, 0.90);
-                double localFlexCD = mu2Fact > 0 ? (localFlex.phiMnKipFt / mu2Fact) : 0;
-                bool localFlexPass = localFlex.phiMnKipFt >= mu2Fact;
+                double localFlexCD = muGovLocal > 0 ? (localFlex.phiMnKipFt / muGovLocal) : 0;
+                bool localFlexPass = localFlex.phiMnKipFt >= muGovLocal;
 
-                double vu2Fact = Math.Round(1.6 * fh2KipFt, 3);
+                double vu2Fact = Math.Round(1.6 * Math.Max(fh1KipFt, fh2KipFt), 3);
                 var localShear = rwEq.PreliminaryOneWayShearCapacityKipPerFt(fcPsi, dDesignIn, 12.0, 1.0, 0.75);
                 bool localShearPass = localShear.phiVcKips >= vu2Fact;
 
@@ -640,6 +641,7 @@ namespace WaterTankTool_WFA.Output.SpheroidTank
                 bool pmPass = pmWithSw.dcrPM <= 1.0 && pmWithSw.phiMnKipFt >= rwMu;
 
                 // Step 6: Detailing, Development Length & Class B Lap Splices
+                int hoopCount = rwEq.AutoHoopRingsPerFace(hw, coverIn, dbHoopIn, hoopBarArea, ashGov1Ft, 8.0);
                 int hoopTotalRings = hoopCount * 2;
                 double sHoopActualIn = hoopCount > 1 ? (hEffIn / (hoopCount - 1)) : hEffIn;
                 double ashProv1Ft = sHoopActualIn > 0 ? (2.0 * hoopBarArea * (12.0 / sHoopActualIn)) : 0;

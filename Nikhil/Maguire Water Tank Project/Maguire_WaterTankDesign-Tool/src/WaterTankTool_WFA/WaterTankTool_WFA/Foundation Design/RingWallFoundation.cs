@@ -21,12 +21,12 @@ namespace WaterTankTool_WFA.Foundation_Design
 
         // Single-Column controls (Updated to Final Updated Ring Wall.pdf — API 650 Annex B + ACI 318-19)
         private GroupBox? grpScLoads;
-        private TextBox txtScP = null!, txtScMu = null!, txtScVu = null!, txtScDcone = null!, txtScBpInfo = null!, txtScAbInfo = null!, txtScBfHf = null!, txtScQa = null!, txtScGammaSoil = null!, txtScKa = null!;
-        private TextBox txtScDcl = null!, txtScTw = null!, txtScDerivedRadii = null!, txtScHw = null!, txtScFc = null!, txtScFy = null!, txtScGammaC = null!, txtScCover = null!, txtScApiCases = null!;
+        private TextBox txtScP = null!, txtScMu = null!, txtScVu = null!, txtScDcone = null!, txtScQa = null!, txtScGammaSoil = null!, txtScKa = null!;
+        private TextBox txtScHw = null!, txtScFc = null!, txtScFy = null!, txtScGammaC = null!, txtScCover = null!, txtScApiCases = null!;
         private Button btnScVertBar = null!, btnScHoopBar = null!;
         private int _selectedVertBarIdx = 2; // Default #5
         private int _selectedHoopBarIdx = 2; // Default #5
-        private TextBox txtScVertCount = null!, txtScHoopCount = null!;
+        private double _inheritedScTw = 2.0; // Inherited from Base Plate Wrw (default 2.0 ft)
 
         private static readonly (string Label, string DiameterDesc, double Area, string TypicalUse)[] RebarOptions = new[]
         {
@@ -177,8 +177,8 @@ namespace WaterTankTool_WFA.Foundation_Design
 
         private void SetupSingleColumnUI()
         {
-            this.Text = "Single-Leg Ring Wall Foundation (API 650 Annex B / ACI 318-19)";
-            this.Size = new Size(765, 515);
+            this.Text = "Ring Wall Parameters";
+            this.Size = new Size(786, 422);
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
 
@@ -193,27 +193,24 @@ namespace WaterTankTool_WFA.Foundation_Design
             label9.Visible = textBox9.Visible = false;
             label10.Visible = textBox10.Visible = false;
 
-            // --- Left Group: Inherited Loads, Predefined Geometry & Geotechnical Report Inputs ---
+            // --- Left Group: Predefined Tank Loads & Geotechnical Report Inputs ---
             grpScLoads = new GroupBox
             {
                 Text = "Predefined Tank Loads & Foundation Inputs",
                 Location = new Point(12, 12),
-                Size = new Size(344, 410)
+                Size = new Size(358, 326)
             };
             this.Controls.Add(grpScLoads);
 
-            int yL = 24;
-            int gap = 29;
-            txtScP = AddScField(grpScLoads, "Factored Axial Load Pu (kip):", yL + gap * 0, false, 194, 136);
-            txtScMu = AddScField(grpScLoads, "Factored Moment Mu (kip-ft):", yL + gap * 1, false, 194, 136);
-            txtScVu = AddScField(grpScLoads, "Factored Shear Vu (kip):", yL + gap * 2, false, 194, 136);
-            txtScDcone = AddScField(grpScLoads, "Tank Cone Diameter Dcone (ft):", yL + gap * 3, true, 194, 136);
-            txtScBpInfo = AddScField(grpScLoads, "Base Plate Width / Thk (in):", yL + gap * 4, true, 194, 136);
-            txtScAbInfo = AddScField(grpScLoads, "Anchor Bolts (Nb / db / hef):", yL + gap * 5, true, 194, 136);
-            txtScBfHf = AddScField(grpScLoads, "Prelim. Footing Bf / hf (ft):", yL + gap * 6, false, 194, 136);
+            int yL = 26;
+            int gap = 31;
+            txtScP = AddScField(grpScLoads, "Factored Axial Load Pu:", yL + gap * 0, false, 174, 112, "(kip)");
+            txtScMu = AddScField(grpScLoads, "Factored Moment Mu:", yL + gap * 1, false, 174, 112, "(kip-ft)");
+            txtScVu = AddScField(grpScLoads, "Factored Shear Vu:", yL + gap * 2, false, 174, 112, "(kip)");
+            txtScDcone = AddScField(grpScLoads, "Tank Cone Diameter Dcone:", yL + gap * 3, true, 174, 112, "(ft)");
 
-            // Heading: Geotechnical Report Inputs
-            int yGeoHeader = yL + gap * 7 + 6;
+            // Heading: Geotechnical Report Inputs + source note
+            int yGeoHeader = yL + gap * 4 + 8;
             Label lblGeotechHeader = new Label
             {
                 Text = "Geotechnical Report Inputs",
@@ -223,120 +220,74 @@ namespace WaterTankTool_WFA.Foundation_Design
             };
             grpScLoads.Controls.Add(lblGeotechHeader);
 
-            int yGeo = yGeoHeader + 24;
-            txtScQa = AddScField(grpScLoads, "Allow. Soil Bearing qa (ksf):", yGeo + gap * 0, false, 194, 136);
-            txtScGammaSoil = AddScField(grpScLoads, "Soil Unit Weight γs (pcf):", yGeo + gap * 1, false, 194, 136);
-            txtScKa = AddScField(grpScLoads, "Active Earth Coeff. Ka:", yGeo + gap * 2, false, 194, 136);
-
-            Label lblPipNote = new Label
+            Label lblGeotechSub = new Label
             {
-                Text = "API 650 Annex B / PIP STE03020: tw ≥ 1.0 ft, f'c ≥ 3.0 ksi, both-face\nrebar for tw > 12 in., and dual soil check (Case 1 Ka & Case 2 K=0.50).",
-                Location = new Point(12, yGeo + gap * 3 + 4),
-                Size = new Size(322, 34),
+                Text = "These inputs are directly coming from Geotechnical Reports.",
+                Location = new Point(12, yGeoHeader + 18),
+                Size = new Size(334, 18),
                 ForeColor = Color.DimGray,
-                Font = new Font("Segoe UI", 7.8F, FontStyle.Italic)
+                Font = new Font("Segoe UI", 8F, FontStyle.Italic)
             };
-            grpScLoads.Controls.Add(lblPipNote);
+            grpScLoads.Controls.Add(lblGeotechSub);
+
+            int yGeo = yGeoHeader + 42;
+            txtScQa = AddScField(grpScLoads, "Allow. Soil Bearing qa:", yGeo + gap * 0, false, 174, 112, "(ksf)");
+            txtScGammaSoil = AddScField(grpScLoads, "Soil Unit Weight γs:", yGeo + gap * 1, false, 174, 112, "(pcf)");
+            txtScKa = AddScField(grpScLoads, "Active Earth Coeff. Ka:", yGeo + gap * 2, false, 174, 112);
 
             // --- Right Group: Ring-Wall Geometry, Material & Reinforcement ---
             groupBox2.Text = "Ring-Wall Geometry, Material & Reinforcement";
-            groupBox2.Location = new Point(366, 12);
-            groupBox2.Size = new Size(370, 410);
+            groupBox2.Location = new Point(380, 12);
+            groupBox2.Size = new Size(378, 326);
 
-            int yR = 24;
-            int gapR = 31;
-            txtScDcl = AddScField(groupBox2, "Centerline Diameter D_CL (ft):", yR + gapR * 0, false, 200, 156);
-            txtScTw = AddScField(groupBox2, "Ring-Wall Thickness tw (ft):", yR + gapR * 1, false, 200, 156);
-            txtScDerivedRadii = AddScField(groupBox2, "Derived Do / Di / Ro / Ri (ft):", yR + gapR * 2, true, 200, 156);
-            txtScHw = AddScField(groupBox2, "Ring-Wall Height Hw (ft):", yR + gapR * 3, false, 200, 156);
-            txtScFc = AddScField(groupBox2, "Concrete Strength f'c (ksi):", yR + gapR * 4, false, 200, 156);
-            txtScFy = AddScField(groupBox2, "Reinforcing Steel Fy (ksi):", yR + gapR * 5, false, 200, 156);
-            txtScGammaC = AddScField(groupBox2, "Concrete Unit Wt γc (pcf):", yR + gapR * 6, false, 200, 156);
-            txtScCover = AddScField(groupBox2, "Concrete Clear Cover cc (in):", yR + gapR * 7, false, 200, 156);
+            int yR = 26;
+            int gapR = 35;
+            txtScHw = AddScField(groupBox2, "Ring-Wall Height Hw:", yR + gapR * 0, false, 174, 126, "(ft)");
+            txtScFc = AddScField(groupBox2, "Concrete Strength f'c:", yR + gapR * 1, false, 174, 126, "(ksi)");
+            txtScFy = AddScField(groupBox2, "Reinforcing Steel Fy:", yR + gapR * 2, false, 174, 126, "(ksi)");
+            txtScGammaC = AddScField(groupBox2, "Concrete Unit Wt γc:", yR + gapR * 3, false, 174, 126, "(pcf)");
+            txtScCover = AddScField(groupBox2, "Concrete Clear Cover cc:", yR + gapR * 4, false, 174, 126, "(in)");
 
-            // Vertical Reinforcement (Count per face + Bar size selector button, e.g., 72 #5 bars EF)
-            Label lblVert = new Label { Text = "Vertical Bars (Each Face):", Location = new Point(12, yR + gapR * 8 + 3), AutoSize = true };
-            txtScVertCount = new TextBox
-            {
-                Location = new Point(200, yR + gapR * 8),
-                Size = new Size(44, 23),
-                Text = "72"
-            };
-            Label lblVertX = new Label { Text = "bars", Location = new Point(246, yR + gapR * 8 + 3), AutoSize = true };
+            // Vertical Reinforcement Bar Size (count auto-calculated in Results)
+            Label lblVert = new Label { Text = "Vertical Bar Size (EF):", Location = new Point(12, yR + gapR * 5 + 3), AutoSize = true };
             btnScVertBar = new Button
             {
-                Location = new Point(278, yR + gapR * 8 - 1),
-                Size = new Size(78, 25),
-                Text = "#5 (Select)",
+                Location = new Point(174, yR + gapR * 5 - 1),
+                Size = new Size(190, 25),
+                Text = "#5 (Select Bar)",
                 BackColor = Color.FromArgb(235, 243, 254),
                 FlatStyle = FlatStyle.Standard,
                 Cursor = Cursors.Hand
             };
             btnScVertBar.Click += (s, e) => OpenRebarSelectionDialog(true);
             groupBox2.Controls.Add(lblVert);
-            groupBox2.Controls.Add(txtScVertCount);
-            groupBox2.Controls.Add(lblVertX);
             groupBox2.Controls.Add(btnScVertBar);
 
-            // Horizontal Hoop Reinforcement (Rings per face + Bar size selector button, e.g., 15 #5 rings EF)
-            Label lblHoop = new Label { Text = "Horizontal Hoop Rings (EF):", Location = new Point(12, yR + gapR * 9 + 3), AutoSize = true };
-            txtScHoopCount = new TextBox
-            {
-                Location = new Point(200, yR + gapR * 9),
-                Size = new Size(44, 23),
-                Text = "15"
-            };
-            Label lblHoopX = new Label { Text = "rings", Location = new Point(245, yR + gapR * 9 + 3), AutoSize = true };
+            // Horizontal Hoop Reinforcement Bar Size (ring count auto-calculated in Results)
+            Label lblHoop = new Label { Text = "Horizontal Hoop Bar (EF):", Location = new Point(12, yR + gapR * 6 + 3), AutoSize = true };
             btnScHoopBar = new Button
             {
-                Location = new Point(278, yR + gapR * 9 - 1),
-                Size = new Size(78, 25),
-                Text = "#5 (Select)",
+                Location = new Point(174, yR + gapR * 6 - 1),
+                Size = new Size(190, 25),
+                Text = "#5 (Select Bar)",
                 BackColor = Color.FromArgb(235, 243, 254),
                 FlatStyle = FlatStyle.Standard,
                 Cursor = Cursors.Hand
             };
             btnScHoopBar.Click += (s, e) => OpenRebarSelectionDialog(false);
             groupBox2.Controls.Add(lblHoop);
-            groupBox2.Controls.Add(txtScHoopCount);
-            groupBox2.Controls.Add(lblHoopX);
             groupBox2.Controls.Add(btnScHoopBar);
 
             // API 650 Dual Lateral Soil Pressure Scenarios indicator
-            txtScApiCases = AddScField(groupBox2, "API 650 Soil Cases:", yR + gapR * 10, true, 200, 156);
+            txtScApiCases = AddScField(groupBox2, "API 650 Soil Cases:", yR + gapR * 7, true, 174, 190);
             txtScApiCases.Text = "Case 1: Ka & Case 2: K=0.50";
 
-            txtScDcl.TextChanged += UpdateSingleColumnDerivedGeometry;
-            txtScTw.TextChanged += UpdateSingleColumnDerivedGeometry;
-
-            button1.Location = new Point(285, 434);
-            button2.Location = new Point(385, 434);
+            button1.Location = new Point(292, 348);
+            button2.Location = new Point(392, 348);
             this.CenterToScreen();
         }
 
-        private void UpdateSingleColumnDerivedGeometry(object? sender, EventArgs e)
-        {
-            if (AppState.CurrentTankType == TankType.MultiColumn) return;
-
-            if (double.TryParse(txtScDcl.Text.Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out double dcl) &&
-                double.TryParse(txtScTw.Text.Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out double tw) &&
-                dcl > tw && tw > 0)
-            {
-                double doFt = dcl + tw;
-                double diFt = dcl - tw;
-                double roFt = doFt / 2.0;
-                double riFt = diFt / 2.0;
-                txtScDerivedRadii.Text = $"Do={doFt:0.##}, Di={diFt:0.##} (Ro={roFt:0.##}, Ri={riFt:0.##})";
-                txtScDerivedRadii.BackColor = tw >= 1.0 ? Color.LightGreen : Color.LightCoral;
-            }
-            else
-            {
-                txtScDerivedRadii.Text = "";
-                txtScDerivedRadii.BackColor = Color.FromArgb(240, 240, 240);
-            }
-        }
-
-        private TextBox AddScField(GroupBox grp, string labelText, int yPos, bool isReadOnly, int txtX, int txtW)
+        private TextBox AddScField(GroupBox grp, string labelText, int yPos, bool isReadOnly, int txtX, int txtW, string? unitText = null)
         {
             Label lbl = new Label { Text = labelText, Location = new Point(12, yPos + 3), AutoSize = true };
             TextBox txt = new TextBox
@@ -348,6 +299,17 @@ namespace WaterTankTool_WFA.Foundation_Design
             };
             grp.Controls.Add(lbl);
             grp.Controls.Add(txt);
+            if (!string.IsNullOrWhiteSpace(unitText))
+            {
+                Label lblUnit = new Label
+                {
+                    Text = unitText,
+                    Location = new Point(txtX + txtW + 6, yPos + 3),
+                    AutoSize = true,
+                    ForeColor = Color.FromArgb(60, 60, 60)
+                };
+                grp.Controls.Add(lblUnit);
+            }
             txt.BringToFront();
             return txt;
         }
@@ -490,72 +452,46 @@ namespace WaterTankTool_WFA.Foundation_Design
                     coneDiamFt = Math.Round(2.0 * anchorBolt.Rb - 0.5, 2);
             }
 
-            double bpWidthIn = (basePlate != null && basePlate.Ro > basePlate.Ri) ? (basePlate.Ro - basePlate.Ri) * 12.0 : 12.0;
-            double bpThkIn = (basePlate != null && basePlate.T > 0) ? basePlate.T : ((anchorBolt != null && anchorBolt.Tbp > 0) ? anchorBolt.Tbp : 3.0);
-            int nbVal = (anchorBolt != null && anchorBolt.Nb > 0) ? anchorBolt.Nb : (basePlate?.Nb ?? 20);
-            double dbVal = (anchorBolt != null && anchorBolt.Db > 0) ? anchorBolt.Db : 1.5;
-            double hefVal = (anchorBolt?.Hef.HasValue == true && anchorBolt.Hef.Value > 0) ? anchorBolt.Hef.Value : 96.0;
+            // Ringwall thickness tw inherited from Base Plate Wrw (default 2.0 ft)
+            _inheritedScTw = (basePlate?.Wrw.HasValue == true && basePlate.Wrw.Value >= 1.0)
+                ? basePlate.Wrw.Value
+                : ((_existingEntity != null && _existingEntity.Trw >= 1.0) ? _existingEntity.Trw : 2.0);
 
             txtScP.Text = pVal.ToString("F4", CultureInfo.InvariantCulture);
             txtScMu.Text = muVal.ToString("F4", CultureInfo.InvariantCulture);
             txtScVu.Text = vuVal.ToString("F4", CultureInfo.InvariantCulture);
             txtScDcone.Text = coneDiamFt.ToString("F2", CultureInfo.InvariantCulture);
-            txtScBpInfo.Text = $"{bpWidthIn:0.#}\" W x {bpThkIn:0.##}\" Thk";
-            txtScAbInfo.Text = $"({nbVal}) {dbVal:0.##}\" Ø, hef={hefVal:0.#}\"";
 
             // Check if entity was already saved under Final Schema v3 (Updated Ring Wall.pdf)
-            var eq = new FoundationEquations.RingWallEquations();
             bool isFinalSchema = _existingEntity != null && (_existingEntity.ScSchemaVersion ?? 0) >= 3;
             if (!isFinalSchema)
             {
-                double defaultTw = 2.0;
-                double defaultHw = 9.0;
-                double defaultCover = 3.0;
-                int defaultVertBars = eq.RecommendedVerticalBarsPerFace(coneDiamFt, defaultTw, defaultCover, 0.625, 12.0); // 72 for D_CL=21 ft
-                int defaultHoopRings = eq.RecommendedHoopRingsPerFace(defaultHw, 8.0); // 15 for Hw=9 ft
-
-                txtScBfHf.Text = "6.5 / 3.0";
                 txtScQa.Text = "4.0";
                 txtScGammaSoil.Text = "125";
                 txtScKa.Text = "0.30";
 
-                txtScDcl.Text = coneDiamFt.ToString("0.####", CultureInfo.InvariantCulture);
-                txtScTw.Text = defaultTw.ToString("0.##", CultureInfo.InvariantCulture);
-                txtScHw.Text = defaultHw.ToString("0.##", CultureInfo.InvariantCulture);
+                txtScHw.Text = "9";
                 txtScFc.Text = "4.0";
                 txtScFy.Text = "60";
                 txtScGammaC.Text = "150";
-                txtScCover.Text = defaultCover.ToString("0.##", CultureInfo.InvariantCulture);
+                txtScCover.Text = "3.0";
 
-                txtScVertCount.Text = defaultVertBars.ToString(CultureInfo.InvariantCulture);
                 _selectedVertBarIdx = 2; // #5
-                txtScHoopCount.Text = defaultHoopRings.ToString(CultureInfo.InvariantCulture);
                 _selectedHoopBarIdx = 2; // #5
                 UpdateRebarButtonLabels();
-
-                UpdateSingleColumnDerivedGeometry(null, EventArgs.Empty);
                 return;
             }
 
-            double dcl = (_existingEntity!.ScDcl.HasValue && _existingEntity.ScDcl.Value > 0)
-                ? _existingEntity.ScDcl.Value
-                : (_existingEntity.Rcl > 0 ? 2.0 * _existingEntity.Rcl : coneDiamFt);
-            double tw = _existingEntity.Trw > 0 ? _existingEntity.Trw : 2.0;
-            double hw = (_existingEntity.Hw.HasValue && _existingEntity.Hw.Value > 0) ? _existingEntity.Hw.Value : 9.0;
+            double hw = (_existingEntity!.Hw.HasValue && _existingEntity.Hw.Value > 0) ? _existingEntity.Hw.Value : 9.0;
             double coverSaved = _existingEntity.Cc > 0 ? _existingEntity.Cc : 3.0;
 
             double fcKsi = _existingEntity.ScFcPrime ?? 4.0;
             if (fcKsi > 100) fcKsi /= 1000.0;
 
-            double bf = _existingEntity.ScBf ?? 6.5;
-            double hf = _existingEntity.ScHf ?? 3.0;
-            txtScBfHf.Text = $"{bf:0.##} / {hf:0.##}";
             txtScQa.Text = (_existingEntity.ScQa ?? 4.0).ToString("0.##", CultureInfo.InvariantCulture);
             txtScGammaSoil.Text = (_existingEntity.ScGammaSoil ?? 125.0).ToString("0.#", CultureInfo.InvariantCulture);
             txtScKa.Text = (_existingEntity.ScKa ?? 0.30).ToString("0.##", CultureInfo.InvariantCulture);
 
-            txtScDcl.Text = dcl.ToString("0.####", CultureInfo.InvariantCulture);
-            txtScTw.Text = tw.ToString("0.##", CultureInfo.InvariantCulture);
             txtScHw.Text = hw.ToString("0.##", CultureInfo.InvariantCulture);
             txtScFc.Text = fcKsi.ToString("0.##", CultureInfo.InvariantCulture);
             txtScFy.Text = (_existingEntity.ScFy ?? 60.0).ToString("0.##", CultureInfo.InvariantCulture);
@@ -565,18 +501,11 @@ namespace WaterTankTool_WFA.Foundation_Design
             string savedVertBar = _existingEntity.VertBarLabel ?? "#5";
             int vIdx = Array.FindIndex(RebarOptions, b => b.Label == savedVertBar);
             _selectedVertBarIdx = vIdx >= 0 ? vIdx : 2;
-            double vDb = eq.BarDiameterFromLabelIn(RebarOptions[_selectedVertBarIdx].Label);
-            int vertCount = _existingEntity.VertBarCountPerFace ?? eq.RecommendedVerticalBarsPerFace(dcl, tw, coverSaved, vDb, 12.0);
-            txtScVertCount.Text = vertCount.ToString(CultureInfo.InvariantCulture);
 
             string savedHoopBar = _existingEntity.HoopBarLabel ?? "#5";
             int hIdx = Array.FindIndex(RebarOptions, b => b.Label == savedHoopBar);
             _selectedHoopBarIdx = hIdx >= 0 ? hIdx : 2;
-            int hoopCount = _existingEntity.HoopBarCountPerFace ?? eq.RecommendedHoopRingsPerFace(hw, 8.0);
-            txtScHoopCount.Text = hoopCount.ToString(CultureInfo.InvariantCulture);
             UpdateRebarButtonLabels();
-
-            UpdateSingleColumnDerivedGeometry(null, EventArgs.Empty);
         }
 
         private void Button1_Click(object? sender, EventArgs e)
@@ -602,14 +531,9 @@ namespace WaterTankTool_WFA.Foundation_Design
             }
             else
             {
-                double.TryParse(txtScDcl.Text.Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out double dcl);
-                double.TryParse(txtScTw.Text.Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out double tw);
-                if (dcl <= tw || tw < 1.0)
-                {
-                    MessageBox.Show("Ring-wall Centerline Diameter (D_CL) must be greater than thickness (tw), and minimum tw ≥ 1.0 ft (12 in.) per API 650 Annex B / PIP STE03020.", "Invalid Geometry", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    this.DialogResult = DialogResult.None;
-                    return;
-                }
+                double.TryParse(txtScDcone.Text.Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out double dcl);
+                if (dcl <= 0) dcl = _existingEntity.ScDcl ?? 21.0;
+                double tw = _inheritedScTw >= 1.0 ? _inheritedScTw : 2.0;
 
                 double doFt = dcl + tw;
                 double diFt = dcl - tw;
@@ -638,25 +562,47 @@ namespace WaterTankTool_WFA.Foundation_Design
                     return;
                 }
 
-                double bf = 6.5, hf = 3.0;
-                var bfhfParts = txtScBfHf.Text.Split(new[] { '/', ',' }, StringSplitOptions.RemoveEmptyEntries);
-                if (bfhfParts.Length >= 1) double.TryParse(bfhfParts[0].Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out bf);
-                if (bfhfParts.Length >= 2) double.TryParse(bfhfParts[1].Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out hf);
+                if (hw > 0 && hw < 2.0)
+                {
+                    MessageBox.Show("Minimum ringwall height / founding depth Hw must be ≥ 2.0 ft per API 650 Annex B, B.4.2.2.", "Invalid Ring-Wall Height", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    this.DialogResult = DialogResult.None;
+                    return;
+                }
+
+                double bf = (_existingEntity.ScBf.HasValue && _existingEntity.ScBf.Value > 0) ? _existingEntity.ScBf.Value : 6.5;
+                var footing = _context.FootingEntity?.FirstOrDefault();
+                double hf = (footing?.FootingThickness.HasValue == true && footing.FootingThickness.Value > 0)
+                    ? (footing.FootingThickness.Value / 12.0)
+                    : ((_existingEntity.ScHf.HasValue && _existingEntity.ScHf.Value > 0) ? _existingEntity.ScHf.Value : 3.0);
 
                 double coverFinal = coverIn > 0 ? coverIn : 3.0;
                 double hwFinal = hw > 0 ? hw : 9.0;
+                double fyFinal = fyKsi > 0 ? fyKsi : 60.0;
+                double fcKsiFinal = fcPsi / 1000.0;
+                double gammaSoilFinal = gammaSoil > 0 ? gammaSoil : 125.0;
+                double kaFinal = ka > 0 ? ka : 0.30;
+
+                double ph1 = eq.LateralEarthPressureCasePsf(kaFinal, gammaSoilFinal, hwFinal);
+                double ph2 = eq.LateralEarthPressureCasePsf(0.50, gammaSoilFinal, hwFinal);
+                double mu1Flex = eq.FactoredCantileverMomentCaseKipFtPerFt(eq.ServiceCantileverMomentCaseKipFtPerFt(ph1, hwFinal), 1.6);
+                double mu2Flex = eq.FactoredCantileverMomentCaseKipFtPerFt(eq.ServiceCantileverMomentCaseKipFtPerFt(ph2, hwFinal), 1.6);
 
                 int vIdx = (_selectedVertBarIdx >= 0 && _selectedVertBarIdx < RebarOptions.Length) ? _selectedVertBarIdx : 2;
                 var vOpt = RebarOptions[vIdx];
                 double vDb = eq.BarDiameterFromLabelIn(vOpt.Label);
-                int.TryParse(txtScVertCount.Text.Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out int vertCount);
-                if (vertCount <= 0) vertCount = eq.RecommendedVerticalBarsPerFace(dcl, tw, coverFinal, vDb, 12.0);
+                double dDesVert = eq.WallEffectiveDepthDesignIn(eq.WallEffectiveDepthIn(tw, coverFinal, vDb));
+                double asReqFlexGov = Math.Max(
+                    eq.RequiredFlexuralSteelPerFtIn2(mu1Flex, dDesVert, fcKsiFinal, fyFinal, 12.0, 0.90),
+                    eq.RequiredFlexuralSteelPerFtIn2(mu2Flex, dDesVert, fcKsiFinal, fyFinal, 12.0, 0.90));
+                int vertCount = eq.AutoVerticalBarsPerFace(dcl, tw, coverFinal, vDb, vOpt.Area, 12.0, asReqFlexGov);
 
                 int hIdx = (_selectedHoopBarIdx >= 0 && _selectedHoopBarIdx < RebarOptions.Length) ? _selectedHoopBarIdx : 2;
                 var hOpt = RebarOptions[hIdx];
                 double hDb = eq.BarDiameterFromLabelIn(hOpt.Label);
-                int.TryParse(txtScHoopCount.Text.Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out int hoopCount);
-                if (hoopCount <= 1) hoopCount = eq.RecommendedHoopRingsPerFace(hwFinal, 8.0);
+                double ashLoad1 = eq.RequiredHoopSteelLoadBasedIn2PerFt(eq.CircumferentialHoopTensionCaseKipPerFt(ph1, rcl), fyFinal, 0.90);
+                double ashLoad2 = eq.RequiredHoopSteelLoadBasedIn2PerFt(eq.CircumferentialHoopTensionCaseKipPerFt(ph2, rcl), fyFinal, 0.90);
+                double ashGov1Ft = Math.Max(eq.ApiMinHorizontalSteelPerFtIn2(tw), Math.Max(ashLoad1, ashLoad2));
+                int hoopCount = eq.AutoHoopRingsPerFace(hwFinal, coverFinal, hDb, hOpt.Area, ashGov1Ft, 8.0);
 
                 double hEffIn = eq.EffectiveWallHeightForHoopsIn(hwFinal, coverFinal, hDb);
                 double shActualIn = hoopCount > 1 ? Math.Round(hEffIn / (hoopCount - 1), 4) : hEffIn;
@@ -707,11 +653,13 @@ namespace WaterTankTool_WFA.Foundation_Design
         {
             if (btnScVertBar != null && _selectedVertBarIdx >= 0 && _selectedVertBarIdx < RebarOptions.Length)
             {
-                btnScVertBar.Text = $"{RebarOptions[_selectedVertBarIdx].Label} (Select)";
+                var opt = RebarOptions[_selectedVertBarIdx];
+                btnScVertBar.Text = $"{opt.Label} — {opt.Area:0.00} in² (Select)";
             }
             if (btnScHoopBar != null && _selectedHoopBarIdx >= 0 && _selectedHoopBarIdx < RebarOptions.Length)
             {
-                btnScHoopBar.Text = $"{RebarOptions[_selectedHoopBarIdx].Label} (Select)";
+                var opt = RebarOptions[_selectedHoopBarIdx];
+                btnScHoopBar.Text = $"{opt.Label} — {opt.Area:0.00} in² (Select)";
             }
         }
 

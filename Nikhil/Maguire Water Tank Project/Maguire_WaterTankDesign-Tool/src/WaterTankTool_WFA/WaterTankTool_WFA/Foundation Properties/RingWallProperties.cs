@@ -267,10 +267,15 @@ namespace WaterTankTool_WFA.Foundation_Properties
                     coneDiamFt = Math.Round(2.0 * anchorBolt.Rb - 0.5, 2);
             }
 
-            double dcl = (isFinalSchema && entity!.ScDcl.HasValue && entity.ScDcl.Value > 0) ? entity.ScDcl.Value : coneDiamFt;
-            double tw = (isFinalSchema && entity!.Trw > 0) ? entity.Trw : 2.0;
+            var footing = _context.FootingEntity?.FirstOrDefault();
+            double dcl = coneDiamFt > 0 ? coneDiamFt : ((isFinalSchema && entity!.ScDcl.HasValue && entity.ScDcl.Value > 0) ? entity.ScDcl.Value : 21.0);
+            double tw = (basePlate?.Wrw.HasValue == true && basePlate.Wrw.Value >= 1.0)
+                ? basePlate.Wrw.Value
+                : ((isFinalSchema && entity!.Trw >= 1.0) ? entity.Trw : 2.0);
             double hw = (isFinalSchema && entity!.Hw.HasValue && entity.Hw.Value > 0) ? entity.Hw.Value : 9.0;
-            double hfFt = (isFinalSchema && entity!.ScHf.HasValue && entity.ScHf.Value > 0) ? entity.ScHf.Value : 3.0;
+            double hfFt = (footing?.FootingThickness.HasValue == true && footing.FootingThickness.Value > 0)
+                ? (footing.FootingThickness.Value / 12.0)
+                : ((isFinalSchema && entity!.ScHf.HasValue && entity.ScHf.Value > 0) ? entity.ScHf.Value : 3.0);
             double coverIn = (isFinalSchema && entity!.Cc > 0) ? entity.Cc : 3.0;
 
             double fcPsi = (isFinalSchema && entity!.ScFcPrime.HasValue && entity.ScFcPrime.Value > 0)
@@ -286,16 +291,10 @@ namespace WaterTankTool_WFA.Foundation_Properties
             string vertBarLbl = (isFinalSchema && !string.IsNullOrWhiteSpace(entity!.VertBarLabel)) ? entity.VertBarLabel! : "#5";
             double vertBarArea = (isFinalSchema && entity!.VertBarArea.HasValue && entity.VertBarArea.Value > 0) ? entity.VertBarArea.Value : 0.31;
             double dbVertIn = _eq.BarDiameterFromLabelIn(vertBarLbl);
-            int vertCount = (isFinalSchema && entity!.VertBarCountPerFace.HasValue && entity.VertBarCountPerFace.Value > 0)
-                ? entity.VertBarCountPerFace.Value
-                : _eq.RecommendedVerticalBarsPerFace(dcl, tw, coverIn, dbVertIn, 12.0);
 
             string hoopBarLbl = (isFinalSchema && !string.IsNullOrWhiteSpace(entity!.HoopBarLabel)) ? entity.HoopBarLabel! : "#5";
             double hoopBarArea = (isFinalSchema && entity!.HoopBarArea.HasValue && entity.HoopBarArea.Value > 0) ? entity.HoopBarArea.Value : 0.31;
             double dbHoopIn = _eq.BarDiameterFromLabelIn(hoopBarLbl);
-            int hoopCount = (isFinalSchema && entity!.HoopBarCountPerFace.HasValue && entity.HoopBarCountPerFace.Value > 1)
-                ? entity.HoopBarCountPerFace.Value
-                : _eq.RecommendedHoopRingsPerFace(hw, 8.0);
 
             // --- Step 1: Geometry of Ring Wall (API 650 Annex B, B.4.2.2) ---
             double doFt = _eq.OuterDiameterFt(dcl, tw);
@@ -312,7 +311,7 @@ namespace WaterTankTool_WFA.Foundation_Properties
             double wwKips = _eq.AnnularWeightKips(vwFt3, gammaC);
             double wwFactored = Math.Round(1.2 * wwKips, 3);
             double puTotalKips = pVal + wwFactored;
-            bool apiGeomPass = tw >= 1.0 && fcPsi >= 3000.0;
+            bool apiGeomPass = tw >= 1.0 && hw >= 2.0 && fcPsi >= 3000.0;
 
             // --- Step 2: Annular Section Properties & Elastic Stresses ---
             double eccFt = _eq.AnnularLoadEccentricityFt(muVal, pVal);
@@ -366,6 +365,8 @@ namespace WaterTankTool_WFA.Foundation_Properties
 
             double asvMinTotal = _eq.ApiMinVerticalSteelTotalIn2(agIn2);
             double asvMin1Ft = _eq.ApiMinVerticalSteelPerFtIn2(tw);
+            double asReqFlexGov = Math.Max(asReq1, asReq2);
+            int vertCount = _eq.AutoVerticalBarsPerFace(dcl, tw, coverIn, dbVertIn, vertBarArea, 12.0, asReqFlexGov);
 
             // Actual outer & inner face vertical bar layout (Step 5.2 / Step 6.1)
             double roBarIn = roIn - coverIn - (dbVertIn / 2.0);
@@ -379,16 +380,17 @@ namespace WaterTankTool_WFA.Foundation_Properties
             double rhoG = agIn2 > 0 ? (asVertTotal / agIn2) : 0;
             bool vertMinPass = asVertTotal >= asvMinTotal;
 
-            // Step 4.7 Preliminary flexural strength check (tension face at governing spacing <= 12 in or actual outer spacing)
+            // Step 4.7 Preliminary flexural strength check (governing Case 1 / Case 2 moment)
+            double muGovLocal = Math.Max(mu1Fact, mu2Fact);
             double sFlexEval = Math.Max(12.0, soIn);
             double asTensionFace1Ft = vertBarArea * (12.0 / sFlexEval);
             var localFlex = _eq.PreliminaryFlexuralStrengthPerFt(asTensionFace1Ft, dDesignIn, fcKsi, fyKsi, 12.0, 0.90);
-            double localFlexCD = mu2Fact > 0 ? (localFlex.phiMnKipFt / mu2Fact) : 0;
-            double localFlexDcr = localFlex.phiMnKipFt > 0 ? (mu2Fact / localFlex.phiMnKipFt) : 0;
-            bool localFlexPass = localFlex.phiMnKipFt >= mu2Fact;
+            double localFlexCD = muGovLocal > 0 ? (localFlex.phiMnKipFt / muGovLocal) : 0;
+            double localFlexDcr = localFlex.phiMnKipFt > 0 ? (muGovLocal / localFlex.phiMnKipFt) : 0;
+            bool localFlexPass = localFlex.phiMnKipFt >= muGovLocal;
 
-            // Step 4.8 Preliminary shear verification (Case 2 conservative)
-            double vu2Fact = Math.Round(1.6 * fh2KipFt, 3);
+            // Step 4.8 Preliminary shear verification (governing Case 1 / Case 2 shear)
+            double vu2Fact = Math.Round(1.6 * Math.Max(fh1KipFt, fh2KipFt), 3);
             var localShear = _eq.PreliminaryOneWayShearCapacityKipPerFt(fcPsi, dDesignIn, 12.0, 1.0, 0.75);
             bool localShearPass = localShear.phiVcKips >= vu2Fact;
 
@@ -400,6 +402,7 @@ namespace WaterTankTool_WFA.Foundation_Properties
             var pmNoSw = _eq.SolveAnnularPMInteraction(pVal, muVal, roIn, riIn, roBarIn, riBarIn, vertCount, vertBarArea, fcKsi, fyKsi, 29000.0);
 
             // --- Step 6: Reinforcement Detailing, Development Length & Class B Tension Lap Splices ---
+            int hoopCount = _eq.AutoHoopRingsPerFace(hw, coverIn, dbHoopIn, hoopBarArea, ashGov1Ft, 8.0);
             int hoopTotalRings = hoopCount * 2;
             double sHoopActualIn = hoopCount > 1 ? (hEffIn / (hoopCount - 1)) : hEffIn;
             double ashProv1Ft = sHoopActualIn > 0 ? (2.0 * hoopBarArea * (12.0 / sHoopActualIn)) : 0;
@@ -443,7 +446,7 @@ namespace WaterTankTool_WFA.Foundation_Properties
             _scVertApiMin.Text = $"{asvMinTotal:F2} in² ({asvMin1Ft:F3}/ft) / ρg={rhoG * 100.0:F4}% ({(vertMinPass ? "PASS" : "FAIL")})";
             _scVertApiMin.BackColor = vertMinPass ? Color.LightGreen : Color.LightCoral;
             _scVertFlexCap.Text = $"a={localFlex.aIn:F3}\" / Mn={localFlex.mnKipIn:F2} k-in / φMn={localFlex.phiMnKipFt:F2} k-ft";
-            _scVertFlexCD.Text = $"{localFlex.phiMnKipFt:F2} / {mu2Fact:F2} = {localFlexCD:F2} (DCR {localFlexDcr * 100.0:F1}% {(localFlexPass ? "PASS" : "FAIL")})";
+            _scVertFlexCD.Text = $"{localFlex.phiMnKipFt:F2} / {muGovLocal:F2} = {localFlexCD:F2} (DCR {localFlexDcr * 100.0:F1}% {(localFlexPass ? "PASS" : "FAIL")})";
             _scVertFlexCD.BackColor = localFlexPass ? Color.LightGreen : Color.LightCoral;
             _scVertShear.Text = $"{vu2Fact:F2} k/ft vs Vc={localShear.vcKips:F2} / φVc={localShear.phiVcKips:F2} ({(localShearPass ? "PASS" : "FAIL")})";
             _scVertShear.BackColor = localShearPass ? Color.LightGreen : Color.LightCoral;

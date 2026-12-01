@@ -1201,10 +1201,28 @@ namespace WaterTankTool_WFA.Solver_Equation
                 return Math.Max(16, mult4);
             }
 
+            public int AutoVerticalBarsPerFace(double dclFt, double twFt, double coverIn, double barDiamIn, double barAreaIn2, double maxOuterSpacingIn = 12.0, double minFlexAsPerFace1Ft = 0.0)
+            {
+                double asvMin1Ft = ApiMinVerticalSteelPerFtIn2(twFt);
+                double govTotalAs1Ft = Math.Max(asvMin1Ft, 2.0 * Math.Max(0.0, minFlexAsPerFace1Ft));
+                double sForMinSteel = (govTotalAs1Ft > 0 && barAreaIn2 > 0) ? ((2.0 * barAreaIn2 * 12.0) / govTotalAs1Ft) : maxOuterSpacingIn;
+                double govSpacing = Math.Min(maxOuterSpacingIn, sForMinSteel);
+                return RecommendedVerticalBarsPerFace(dclFt, twFt, coverIn, barDiamIn, govSpacing);
+            }
+
             public int RecommendedHoopRingsPerFace(double hwFt, double targetSpacingIn = 8.0)
             {
                 if (hwFt <= 0 || targetSpacingIn <= 0) return 15;
                 return Math.Max(4, (int)Math.Ceiling((hwFt * 12.0) / targetSpacingIn) + 1);
+            }
+
+            public int AutoHoopRingsPerFace(double hwFt, double coverIn, double hoopBarDiamIn, double hoopBarAreaIn2, double governingAsH1Ft, double targetSpacingIn = 8.0)
+            {
+                double sTh = TheoreticalHorizontalSpacingIn(hoopBarAreaIn2, governingAsH1Ft);
+                double hEff = EffectiveWallHeightForHoopsIn(hwFt, coverIn, hoopBarDiamIn);
+                int minRings = RequiredMinHoopSpaces(hEff, sTh) + 1;
+                int targetRings = RecommendedHoopRingsPerFace(hwFt, targetSpacingIn);
+                return Math.Max(minRings, targetRings);
             }
 
             // Step 6: Detailing, Development Length & Class B Tension Lap Splices (ACI 318-19 §§25.4.2, 25.5.2)
