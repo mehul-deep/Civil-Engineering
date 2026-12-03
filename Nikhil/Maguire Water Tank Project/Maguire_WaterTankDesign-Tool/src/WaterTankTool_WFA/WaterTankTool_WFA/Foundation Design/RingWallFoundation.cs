@@ -1,6 +1,9 @@
 using System;
 using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using WaterTankTool_WFA.Entity;
@@ -22,11 +25,15 @@ namespace WaterTankTool_WFA.Foundation_Design
         // Single-Column controls (Updated to Final Updated Ring Wall.pdf — API 650 Annex B + ACI 318-19)
         private GroupBox? grpScLoads;
         private TextBox txtScP = null!, txtScMu = null!, txtScVu = null!, txtScDcone = null!, txtScQa = null!, txtScGammaSoil = null!, txtScKa = null!;
-        private TextBox txtScHw = null!, txtScFc = null!, txtScFy = null!, txtScGammaC = null!, txtScCover = null!, txtScApiCases = null!;
+        private TextBox txtScHw = null!, txtScFc = null!, txtScFy = null!, txtScGammaC = null!, txtScCover = null!;
+        private ComboBox cmbScKaOption = null!;
+        private PictureBox? picScPlan, picScSection;
+        private Bitmap? _planBaseBmp, _sectionBaseBmp;
         private Button btnScVertBar = null!, btnScHoopBar = null!;
         private int _selectedVertBarIdx = 2; // Default #5
         private int _selectedHoopBarIdx = 2; // Default #5
         private double _inheritedScTw = 2.0; // Inherited from Base Plate Wrw (default 2.0 ft)
+        private int _inheritedScNb = 20;     // Inherited from Anchor Bolt / Base Plate Nb (default 20)
 
         private static readonly (string Label, string DiameterDesc, double Area, string TypicalUse)[] RebarOptions = new[]
         {
@@ -178,7 +185,7 @@ namespace WaterTankTool_WFA.Foundation_Design
         private void SetupSingleColumnUI()
         {
             this.Text = "Ring Wall Parameters";
-            this.Size = new Size(786, 422);
+            this.Size = new Size(808, 676);
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
 
@@ -198,19 +205,19 @@ namespace WaterTankTool_WFA.Foundation_Design
             {
                 Text = "Predefined Tank Loads & Foundation Inputs",
                 Location = new Point(12, 12),
-                Size = new Size(358, 326)
+                Size = new Size(380, 308)
             };
             this.Controls.Add(grpScLoads);
 
-            int yL = 26;
-            int gap = 31;
-            txtScP = AddScField(grpScLoads, "Factored Axial Load Pu:", yL + gap * 0, false, 174, 112, "(kip)");
-            txtScMu = AddScField(grpScLoads, "Factored Moment Mu:", yL + gap * 1, false, 174, 112, "(kip-ft)");
-            txtScVu = AddScField(grpScLoads, "Factored Shear Vu:", yL + gap * 2, false, 174, 112, "(kip)");
-            txtScDcone = AddScField(grpScLoads, "Tank Cone Diameter Dcone:", yL + gap * 3, true, 174, 112, "(ft)");
+            int yL = 24;
+            int gap = 30;
+            txtScP = AddScField(grpScLoads, "Factored Axial Load Pu:", yL + gap * 0, false, 174, 126, "(kip)");
+            txtScMu = AddScField(grpScLoads, "Factored Moment Mu:", yL + gap * 1, false, 174, 126, "(kip-ft)");
+            txtScVu = AddScField(grpScLoads, "Factored Shear Vu:", yL + gap * 2, false, 174, 126, "(kip)");
+            txtScDcone = AddScField(grpScLoads, "Tank Cone Diameter Dcone:", yL + gap * 3, true, 174, 126, "(ft)");
 
             // Heading: Geotechnical Report Inputs + source note
-            int yGeoHeader = yL + gap * 4 + 8;
+            int yGeoHeader = yL + gap * 4 + 6;
             Label lblGeotechHeader = new Label
             {
                 Text = "Geotechnical Report Inputs",
@@ -224,24 +231,54 @@ namespace WaterTankTool_WFA.Foundation_Design
             {
                 Text = "These inputs are directly coming from Geotechnical Reports.",
                 Location = new Point(12, yGeoHeader + 18),
-                Size = new Size(334, 18),
+                Size = new Size(354, 18),
                 ForeColor = Color.DimGray,
                 Font = new Font("Segoe UI", 8F, FontStyle.Italic)
             };
             grpScLoads.Controls.Add(lblGeotechSub);
 
-            int yGeo = yGeoHeader + 42;
-            txtScQa = AddScField(grpScLoads, "Allow. Soil Bearing qa:", yGeo + gap * 0, false, 174, 112, "(ksf)");
-            txtScGammaSoil = AddScField(grpScLoads, "Soil Unit Weight γs:", yGeo + gap * 1, false, 174, 112, "(pcf)");
-            txtScKa = AddScField(grpScLoads, "Active Earth Coeff. Ka:", yGeo + gap * 2, false, 174, 112);
+            int yGeo = yGeoHeader + 40;
+            txtScQa = AddScField(grpScLoads, "Allow. Soil Bearing qa:", yGeo + gap * 0, false, 174, 126, "(ksf)");
+            txtScGammaSoil = AddScField(grpScLoads, "Soil Unit Weight γs:", yGeo + gap * 1, false, 174, 126, "(pcf)");
+
+            // Active Earth Coeff. Ka with 3-option dropdown + value box
+            int yKa = yGeo + gap * 2;
+            Label lblKa = new Label { Text = "Active Earth Coeff. Ka:", Location = new Point(12, yKa + 3), AutoSize = true };
+            cmbScKaOption = new ComboBox
+            {
+                Location = new Point(174, yKa),
+                Size = new Size(134, 23),
+                DropDownStyle = ComboBoxStyle.DropDownList
+            };
+            cmbScKaOption.Items.AddRange(new object[]
+            {
+                "0.30 (Common)",
+                "0.50 (Common)",
+                "Custom Value"
+            });
+            txtScKa = new TextBox
+            {
+                Location = new Point(314, yKa),
+                Size = new Size(54, 23),
+                TextAlign = HorizontalAlignment.Center,
+                ReadOnly = true,
+                BackColor = Color.FromArgb(240, 240, 240),
+                Text = "0.30"
+            };
+            cmbScKaOption.SelectedIndexChanged += CmbScKaOption_SelectedIndexChanged;
+            cmbScKaOption.SelectedIndex = 0;
+            grpScLoads.Controls.Add(lblKa);
+            grpScLoads.Controls.Add(cmbScKaOption);
+            grpScLoads.Controls.Add(txtScKa);
+            txtScKa.BringToFront();
 
             // --- Right Group: Ring-Wall Geometry, Material & Reinforcement ---
             groupBox2.Text = "Ring-Wall Geometry, Material & Reinforcement";
-            groupBox2.Location = new Point(380, 12);
-            groupBox2.Size = new Size(378, 326);
+            groupBox2.Location = new Point(402, 12);
+            groupBox2.Size = new Size(380, 308);
 
-            int yR = 26;
-            int gapR = 35;
+            int yR = 24;
+            int gapR = 38;
             txtScHw = AddScField(groupBox2, "Ring-Wall Height Hw:", yR + gapR * 0, false, 174, 126, "(ft)");
             txtScFc = AddScField(groupBox2, "Concrete Strength f'c:", yR + gapR * 1, false, 174, 126, "(ksi)");
             txtScFy = AddScField(groupBox2, "Reinforcing Steel Fy:", yR + gapR * 2, false, 174, 126, "(ksi)");
@@ -249,12 +286,12 @@ namespace WaterTankTool_WFA.Foundation_Design
             txtScCover = AddScField(groupBox2, "Concrete Clear Cover cc:", yR + gapR * 4, false, 174, 126, "(in)");
 
             // Vertical Reinforcement Bar Size (count auto-calculated in Results)
-            Label lblVert = new Label { Text = "Vertical Bar Size (EF):", Location = new Point(12, yR + gapR * 5 + 3), AutoSize = true };
+            Label lblVert = new Label { Text = "Vertical Bar Size:", Location = new Point(12, yR + gapR * 5 + 3), AutoSize = true };
             btnScVertBar = new Button
             {
                 Location = new Point(174, yR + gapR * 5 - 1),
-                Size = new Size(190, 25),
-                Text = "#5 (Select Bar)",
+                Size = new Size(192, 25),
+                Text = "#5 (Selected)",
                 BackColor = Color.FromArgb(235, 243, 254),
                 FlatStyle = FlatStyle.Standard,
                 Cursor = Cursors.Hand
@@ -264,12 +301,12 @@ namespace WaterTankTool_WFA.Foundation_Design
             groupBox2.Controls.Add(btnScVertBar);
 
             // Horizontal Hoop Reinforcement Bar Size (ring count auto-calculated in Results)
-            Label lblHoop = new Label { Text = "Horizontal Hoop Bar (EF):", Location = new Point(12, yR + gapR * 6 + 3), AutoSize = true };
+            Label lblHoop = new Label { Text = "Horizontal Hoop Bar:", Location = new Point(12, yR + gapR * 6 + 3), AutoSize = true };
             btnScHoopBar = new Button
             {
                 Location = new Point(174, yR + gapR * 6 - 1),
-                Size = new Size(190, 25),
-                Text = "#5 (Select Bar)",
+                Size = new Size(192, 25),
+                Text = "#5 (Selected)",
                 BackColor = Color.FromArgb(235, 243, 254),
                 FlatStyle = FlatStyle.Standard,
                 Cursor = Cursors.Hand
@@ -278,13 +315,297 @@ namespace WaterTankTool_WFA.Foundation_Design
             groupBox2.Controls.Add(lblHoop);
             groupBox2.Controls.Add(btnScHoopBar);
 
-            // API 650 Dual Lateral Soil Pressure Scenarios indicator
-            txtScApiCases = AddScField(groupBox2, "API 650 Soil Cases:", yR + gapR * 7, true, 174, 190);
-            txtScApiCases.Text = "Case 1: Ka & Case 2: K=0.50";
+            // --- Bottom Left Diagram: Circular Ringwall Plan (below Geotechnical side) ---
+            picScPlan = new PictureBox
+            {
+                Location = new Point(12, 328),
+                Size = new Size(380, 260),
+                SizeMode = PictureBoxSizeMode.Zoom,
+                BackColor = Color.White,
+                BorderStyle = BorderStyle.FixedSingle
+            };
+            this.Controls.Add(picScPlan);
 
-            button1.Location = new Point(292, 348);
-            button2.Location = new Point(392, 348);
+            // --- Bottom Right Diagram: Circular Ringwall Section ---
+            picScSection = new PictureBox
+            {
+                Location = new Point(402, 328),
+                Size = new Size(380, 260),
+                SizeMode = PictureBoxSizeMode.Zoom,
+                BackColor = Color.White,
+                BorderStyle = BorderStyle.FixedSingle
+            };
+            this.Controls.Add(picScSection);
+
+            LoadBaseDiagramBitmaps();
+            txtScDcone.TextChanged += (s, e) => UpdateSingleColumnDiagrams();
+            txtScHw.TextChanged += (s, e) => UpdateSingleColumnDiagrams();
+            this.FormClosed += (s, e) =>
+            {
+                picScPlan?.Image?.Dispose();
+                picScSection?.Image?.Dispose();
+                _planBaseBmp?.Dispose();
+                _sectionBaseBmp?.Dispose();
+            };
+
+            button1.Location = new Point(304, 600);
+            button2.Location = new Point(404, 600);
             this.CenterToScreen();
+        }
+
+        private string? ResolveDiagramPath(string fileName)
+        {
+            string[] candidates = new[]
+            {
+                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Images", fileName),
+                Path.Combine(Application.StartupPath, "Images", fileName),
+                Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "Images", fileName)),
+                Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", fileName))
+            };
+            return candidates.FirstOrDefault(File.Exists);
+        }
+
+        private void LoadBaseDiagramBitmaps()
+        {
+            try
+            {
+                string? planPath = ResolveDiagramPath("Circular Ringwall Plan.png");
+                if (planPath != null)
+                {
+                    using var temp = new Bitmap(planPath);
+                    _planBaseBmp = new Bitmap(temp);
+                    StripOriginalBlueBolts(_planBaseBmp);
+                }
+                string? sectionPath = ResolveDiagramPath("Circular Ringwall Section.png");
+                if (sectionPath != null)
+                {
+                    using var temp = new Bitmap(sectionPath);
+                    _sectionBaseBmp = new Bitmap(temp);
+                }
+            }
+            catch { }
+        }
+
+        private static string FormatFeetInches(double feet)
+        {
+            if (feet <= 0) return "0'-0\"";
+            int wholeFeet = (int)Math.Floor(feet);
+            double remInches = Math.Round((feet - wholeFeet) * 12.0, 2);
+            if (remInches >= 12.0)
+            {
+                wholeFeet += 1;
+                remInches -= 12.0;
+            }
+            string inchStr = Math.Abs(remInches - Math.Round(remInches)) < 0.01
+                ? ((int)Math.Round(remInches)).ToString(CultureInfo.InvariantCulture)
+                : remInches.ToString("0.##", CultureInfo.InvariantCulture);
+            return $"{wholeFeet}'-{inchStr}\"";
+        }
+
+        private static void DrawSubscriptDclLabel(Graphics g, string valueStr, RectangleF box, float baseFontPx, Color bgColor)
+        {
+            using var bgBrush = new SolidBrush(bgColor);
+            g.FillRectangle(bgBrush, box);
+
+            string suffix = $" = {valueStr}";
+            float fontSize = baseFontPx;
+            Font mainFont, subFont;
+            SizeF dSize, clSize, sufSize;
+            float totalW;
+
+            while (true)
+            {
+                mainFont = new Font("Arial", fontSize, FontStyle.Bold, GraphicsUnit.Pixel);
+                subFont = new Font("Arial", fontSize * 0.62f, FontStyle.Bold, GraphicsUnit.Pixel);
+                dSize = g.MeasureString("D", mainFont, PointF.Empty, StringFormat.GenericTypographic);
+                clSize = g.MeasureString("CL", subFont, PointF.Empty, StringFormat.GenericTypographic);
+                sufSize = g.MeasureString(suffix, mainFont, PointF.Empty, StringFormat.GenericTypographic);
+                totalW = dSize.Width + clSize.Width + sufSize.Width;
+
+                if (totalW <= box.Width - 6f || fontSize <= 14f)
+                    break;
+
+                mainFont.Dispose();
+                subFont.Dispose();
+                fontSize -= 2f;
+            }
+
+            using (mainFont)
+            using (subFont)
+            using (var textBrush = new SolidBrush(Color.Black))
+            {
+                float startX = box.X + (box.Width - totalW) / 2f;
+                float mainY = box.Y + (box.Height - dSize.Height) / 2f;
+                float subY = mainY + dSize.Height - clSize.Height + (fontSize * 0.06f);
+
+                g.DrawString("D", mainFont, textBrush, startX, mainY, StringFormat.GenericTypographic);
+                g.DrawString("CL", subFont, textBrush, startX + dSize.Width - (fontSize * 0.03f), subY, StringFormat.GenericTypographic);
+                g.DrawString(suffix, mainFont, textBrush, startX + dSize.Width + clSize.Width, mainY, StringFormat.GenericTypographic);
+            }
+        }
+
+        private static void DrawCenteredLabel(Graphics g, string text, RectangleF box, float baseFontPx, Color bgColor)
+        {
+            using var bgBrush = new SolidBrush(bgColor);
+            g.FillRectangle(bgBrush, box);
+
+            float fontSize = baseFontPx;
+            Font font;
+            SizeF textSize;
+            while (true)
+            {
+                font = new Font("Arial", fontSize, FontStyle.Bold, GraphicsUnit.Pixel);
+                textSize = g.MeasureString(text, font, PointF.Empty, StringFormat.GenericTypographic);
+                if (textSize.Width <= box.Width - 6f || fontSize <= 14f)
+                    break;
+                font.Dispose();
+                fontSize -= 2f;
+            }
+
+            using (font)
+            using (var textBrush = new SolidBrush(Color.Black))
+            {
+                float x = box.X + (box.Width - textSize.Width) / 2f;
+                float y = box.Y + (box.Height - textSize.Height) / 2f;
+                g.DrawString(text, font, textBrush, x, y, StringFormat.GenericTypographic);
+            }
+        }
+
+        private static void StripOriginalBlueBolts(Bitmap bmp)
+        {
+            Color bg = bmp.GetPixel(10, 10);
+            int maxY = Math.Min(bmp.Height, 1120);
+            for (int y = 25; y < maxY; y++)
+            {
+                for (int x = 60; x < bmp.Width - 60; x++)
+                {
+                    Color p = bmp.GetPixel(x, y);
+                    // Original baked-in bolts are blue-tinted while ring lines/speckles are neutral gray/black
+                    if ((p.B - p.R) > 12 || (p.B - p.G) > 12)
+                    {
+                        bmp.SetPixel(x, y, bg);
+                    }
+                }
+            }
+        }
+
+        private static void DrawDynamicAnchorBolts(Graphics g, int boltCount, Color bgColor)
+        {
+            if (boltCount <= 0) return;
+
+            const float cx = 603.5f;
+            const float cy = 560.0f;
+            const float rx = 482.0f;
+            const float ry = 490.5f;
+
+            // Compute perimeter spacing so nuts auto-scale cleanly for very high bolt counts
+            double approxCircumference = Math.PI * (rx + ry);
+            double spacing = approxCircumference / boltCount;
+            float outerR = (float)Math.Min(17.5, Math.Max(7.5, spacing * 0.34));
+            float innerR = outerR * 0.50f;
+            float outerPenW = Math.Max(2.2f, outerR * 0.25f);
+            float innerPenW = Math.Max(1.8f, outerR * 0.19f);
+
+            Color boltBlue = Color.FromArgb(14, 34, 196);
+            using var fillBrush = new SolidBrush(bgColor);
+            using var outerPen = new Pen(boltBlue, outerPenW) { LineJoin = LineJoin.Miter };
+            using var innerPen = new Pen(boltBlue, innerPenW);
+
+            PointF[] oct = new PointF[8];
+            for (int i = 0; i < boltCount; i++)
+            {
+                double angle = (-Math.PI / 2.0) + (2.0 * Math.PI * i / boltCount);
+                float bx = cx + (float)(rx * Math.Cos(angle));
+                float by = cy + (float)(ry * Math.Sin(angle));
+
+                for (int k = 0; k < 8; k++)
+                {
+                    double aOct = (Math.PI / 8.0) + (k * Math.PI / 4.0);
+                    oct[k] = new PointF(bx + (float)(outerR * Math.Cos(aOct)), by + (float)(outerR * Math.Sin(aOct)));
+                }
+
+                g.FillPolygon(fillBrush, oct);
+                g.DrawPolygon(outerPen, oct);
+                g.DrawEllipse(innerPen, bx - innerR, by - innerR, innerR * 2f, innerR * 2f);
+            }
+        }
+
+        private void UpdateSingleColumnDiagrams()
+        {
+            if (AppState.CurrentTankType == TankType.MultiColumn) return;
+
+            double dcone = 21.0;
+            if (txtScDcone != null && double.TryParse(txtScDcone.Text.Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out double dParsed) && dParsed > 0)
+                dcone = dParsed;
+
+            double hw = 9.0;
+            if (txtScHw != null && double.TryParse(txtScHw.Text.Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out double hParsed) && hParsed > 0)
+                hw = hParsed;
+
+            string dclText = FormatFeetInches(dcone);
+            string hwText = FormatFeetInches(hw);
+
+            if (_planBaseBmp != null && picScPlan != null)
+            {
+                var bmp = new Bitmap(_planBaseBmp);
+                using (var g = Graphics.FromImage(bmp))
+                {
+                    g.SmoothingMode = SmoothingMode.HighQuality;
+                    g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                    Color bg = bmp.GetPixel(10, 10);
+                    // Draw exact Nb anchor bolts inherited from Anchor Bolt / Base Plate
+                    DrawDynamicAnchorBolts(g, _inheritedScNb, bg);
+                    // Erase original bottom "D_CL = 21'-0"" between dimension lines (x=420..795, y=1180..1258)
+                    DrawSubscriptDclLabel(g, dclText, new RectangleF(420f, 1180f, 375f, 78f), 54f, bg);
+                }
+                var old = picScPlan.Image;
+                picScPlan.Image = bmp;
+                old?.Dispose();
+            }
+
+            if (_sectionBaseBmp != null && picScSection != null)
+            {
+                var bmp = new Bitmap(_sectionBaseBmp);
+                using (var g = Graphics.FromImage(bmp))
+                {
+                    g.SmoothingMode = SmoothingMode.HighQuality;
+                    g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                    Color bg = bmp.GetPixel(10, 10);
+                    // 1. Top "D_CL = 21'-0"" above top arrow line (y=32..79)
+                    DrawSubscriptDclLabel(g, dclText, new RectangleF(600f, 32f, 340f, 47f), 38f, bg);
+                    // 2. Middle "D = 21'-0" (CL)" below "TANK BASE (CONE)" and above red centerline (y=235..278)
+                    DrawCenteredLabel(g, $"D = {dclText} (CL)", new RectangleF(580f, 235f, 380f, 43f), 35f, bg);
+                    // 3. Right "h = 9'-0"" between vertical arrows (x=1270..1525, y=536..586)
+                    DrawCenteredLabel(g, $"h = {hwText}", new RectangleF(1270f, 536f, 255f, 50f), 34f, bg);
+                }
+                var old = picScSection.Image;
+                picScSection.Image = bmp;
+                old?.Dispose();
+            }
+        }
+
+        private void CmbScKaOption_SelectedIndexChanged(object? sender, EventArgs e)
+        {
+            if (cmbScKaOption == null || txtScKa == null) return;
+            if (cmbScKaOption.SelectedIndex == 0)
+            {
+                txtScKa.Text = "0.30";
+                txtScKa.ReadOnly = true;
+                txtScKa.BackColor = Color.FromArgb(240, 240, 240);
+            }
+            else if (cmbScKaOption.SelectedIndex == 1)
+            {
+                txtScKa.Text = "0.50";
+                txtScKa.ReadOnly = true;
+                txtScKa.BackColor = Color.FromArgb(240, 240, 240);
+            }
+            else
+            {
+                txtScKa.ReadOnly = false;
+                txtScKa.BackColor = Color.White;
+                txtScKa.Focus();
+                txtScKa.SelectAll();
+            }
         }
 
         private TextBox AddScField(GroupBox grp, string labelText, int yPos, bool isReadOnly, int txtX, int txtW, string? unitText = null)
@@ -457,6 +778,11 @@ namespace WaterTankTool_WFA.Foundation_Design
                 ? basePlate.Wrw.Value
                 : ((_existingEntity != null && _existingEntity.Trw >= 1.0) ? _existingEntity.Trw : 2.0);
 
+            // Number of anchor bolts Nb inherited from Anchor Bolt / Base Plate (default 20)
+            _inheritedScNb = (anchorBolt != null && anchorBolt.Nb > 0)
+                ? anchorBolt.Nb
+                : ((basePlate?.Nb.HasValue == true && basePlate.Nb.Value > 0) ? basePlate.Nb.Value : 20);
+
             txtScP.Text = pVal.ToString("F4", CultureInfo.InvariantCulture);
             txtScMu.Text = muVal.ToString("F4", CultureInfo.InvariantCulture);
             txtScVu.Text = vuVal.ToString("F4", CultureInfo.InvariantCulture);
@@ -468,6 +794,7 @@ namespace WaterTankTool_WFA.Foundation_Design
             {
                 txtScQa.Text = "4.0";
                 txtScGammaSoil.Text = "125";
+                cmbScKaOption.SelectedIndex = 0; // 0.30 (Common)
                 txtScKa.Text = "0.30";
 
                 txtScHw.Text = "9";
@@ -479,6 +806,7 @@ namespace WaterTankTool_WFA.Foundation_Design
                 _selectedVertBarIdx = 2; // #5
                 _selectedHoopBarIdx = 2; // #5
                 UpdateRebarButtonLabels();
+                UpdateSingleColumnDiagrams();
                 return;
             }
 
@@ -490,7 +818,23 @@ namespace WaterTankTool_WFA.Foundation_Design
 
             txtScQa.Text = (_existingEntity.ScQa ?? 4.0).ToString("0.##", CultureInfo.InvariantCulture);
             txtScGammaSoil.Text = (_existingEntity.ScGammaSoil ?? 125.0).ToString("0.#", CultureInfo.InvariantCulture);
-            txtScKa.Text = (_existingEntity.ScKa ?? 0.30).ToString("0.##", CultureInfo.InvariantCulture);
+
+            double savedKa = _existingEntity.ScKa ?? 0.30;
+            if (Math.Abs(savedKa - 0.30) < 0.0001)
+            {
+                cmbScKaOption.SelectedIndex = 0;
+                txtScKa.Text = "0.30";
+            }
+            else if (Math.Abs(savedKa - 0.50) < 0.0001)
+            {
+                cmbScKaOption.SelectedIndex = 1;
+                txtScKa.Text = "0.50";
+            }
+            else
+            {
+                cmbScKaOption.SelectedIndex = 2;
+                txtScKa.Text = savedKa.ToString("0.####", CultureInfo.InvariantCulture);
+            }
 
             txtScHw.Text = hw.ToString("0.##", CultureInfo.InvariantCulture);
             txtScFc.Text = fcKsi.ToString("0.##", CultureInfo.InvariantCulture);
@@ -506,6 +850,7 @@ namespace WaterTankTool_WFA.Foundation_Design
             int hIdx = Array.FindIndex(RebarOptions, b => b.Label == savedHoopBar);
             _selectedHoopBarIdx = hIdx >= 0 ? hIdx : 2;
             UpdateRebarButtonLabels();
+            UpdateSingleColumnDiagrams();
         }
 
         private void Button1_Click(object? sender, EventArgs e)
@@ -580,28 +925,29 @@ namespace WaterTankTool_WFA.Foundation_Design
                 double fyFinal = fyKsi > 0 ? fyKsi : 60.0;
                 double fcKsiFinal = fcPsi / 1000.0;
                 double gammaSoilFinal = gammaSoil > 0 ? gammaSoil : 125.0;
-                double kaFinal = ka > 0 ? ka : 0.30;
+                double kaFinal = cmbScKaOption.SelectedIndex == 0 ? 0.30 : (cmbScKaOption.SelectedIndex == 1 ? 0.50 : ka);
+                if (kaFinal <= 0 || kaFinal > 2.0)
+                {
+                    MessageBox.Show("Please enter a valid Active Earth Pressure Coefficient Ka (greater than 0 and ≤ 2.0).", "Invalid Ka Value", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    this.DialogResult = DialogResult.None;
+                    return;
+                }
 
-                double ph1 = eq.LateralEarthPressureCasePsf(kaFinal, gammaSoilFinal, hwFinal);
-                double ph2 = eq.LateralEarthPressureCasePsf(0.50, gammaSoilFinal, hwFinal);
-                double mu1Flex = eq.FactoredCantileverMomentCaseKipFtPerFt(eq.ServiceCantileverMomentCaseKipFtPerFt(ph1, hwFinal), 1.6);
-                double mu2Flex = eq.FactoredCantileverMomentCaseKipFtPerFt(eq.ServiceCantileverMomentCaseKipFtPerFt(ph2, hwFinal), 1.6);
+                double phActive = eq.LateralEarthPressureCasePsf(kaFinal, gammaSoilFinal, hwFinal);
+                double muFlexActive = eq.FactoredCantileverMomentCaseKipFtPerFt(eq.ServiceCantileverMomentCaseKipFtPerFt(phActive, hwFinal), 1.6);
 
                 int vIdx = (_selectedVertBarIdx >= 0 && _selectedVertBarIdx < RebarOptions.Length) ? _selectedVertBarIdx : 2;
                 var vOpt = RebarOptions[vIdx];
                 double vDb = eq.BarDiameterFromLabelIn(vOpt.Label);
                 double dDesVert = eq.WallEffectiveDepthDesignIn(eq.WallEffectiveDepthIn(tw, coverFinal, vDb));
-                double asReqFlexGov = Math.Max(
-                    eq.RequiredFlexuralSteelPerFtIn2(mu1Flex, dDesVert, fcKsiFinal, fyFinal, 12.0, 0.90),
-                    eq.RequiredFlexuralSteelPerFtIn2(mu2Flex, dDesVert, fcKsiFinal, fyFinal, 12.0, 0.90));
+                double asReqFlexGov = eq.RequiredFlexuralSteelPerFtIn2(muFlexActive, dDesVert, fcKsiFinal, fyFinal, 12.0, 0.90);
                 int vertCount = eq.AutoVerticalBarsPerFace(dcl, tw, coverFinal, vDb, vOpt.Area, 12.0, asReqFlexGov);
 
                 int hIdx = (_selectedHoopBarIdx >= 0 && _selectedHoopBarIdx < RebarOptions.Length) ? _selectedHoopBarIdx : 2;
                 var hOpt = RebarOptions[hIdx];
                 double hDb = eq.BarDiameterFromLabelIn(hOpt.Label);
-                double ashLoad1 = eq.RequiredHoopSteelLoadBasedIn2PerFt(eq.CircumferentialHoopTensionCaseKipPerFt(ph1, rcl), fyFinal, 0.90);
-                double ashLoad2 = eq.RequiredHoopSteelLoadBasedIn2PerFt(eq.CircumferentialHoopTensionCaseKipPerFt(ph2, rcl), fyFinal, 0.90);
-                double ashGov1Ft = Math.Max(eq.ApiMinHorizontalSteelPerFtIn2(tw), Math.Max(ashLoad1, ashLoad2));
+                double ashLoadActive = eq.RequiredHoopSteelLoadBasedIn2PerFt(eq.CircumferentialHoopTensionCaseKipPerFt(phActive, rcl), fyFinal, 0.90);
+                double ashGov1Ft = Math.Max(eq.ApiMinHorizontalSteelPerFtIn2(tw), ashLoadActive);
                 int hoopCount = eq.AutoHoopRingsPerFace(hwFinal, coverFinal, hDb, hOpt.Area, ashGov1Ft, 8.0);
 
                 double hEffIn = eq.EffectiveWallHeightForHoopsIn(hwFinal, coverFinal, hDb);
@@ -629,7 +975,7 @@ namespace WaterTankTool_WFA.Foundation_Design
                 _existingEntity.ScGammaC = gammaC > 0 ? gammaC : 150.0;
                 _existingEntity.ScQa = qaKsf > 0 ? qaKsf : 4.0;
                 _existingEntity.ScGammaSoil = gammaSoil > 0 ? gammaSoil : 125.0;
-                _existingEntity.ScKa = ka > 0 ? ka : 0.30;
+                _existingEntity.ScKa = kaFinal;
 
                 _existingEntity.VertBarLabel = vOpt.Label;
                 _existingEntity.VertBarArea = vOpt.Area;
@@ -641,6 +987,7 @@ namespace WaterTankTool_WFA.Foundation_Design
                 _existingEntity.HoopBarCountPerFace = hoopCount;
                 _existingEntity.HoopSpacingProv = shActualIn;
                 _existingEntity.ScSchemaVersion = 3;
+                _existingEntity.ScSoilCaseMode = 1; // Driven directly by selected Ka (0.30, 0.50, or custom)
             }
             _context.SaveChanges();
             if (AppState.CurrentTankType != TankType.MultiColumn)
@@ -654,12 +1001,12 @@ namespace WaterTankTool_WFA.Foundation_Design
             if (btnScVertBar != null && _selectedVertBarIdx >= 0 && _selectedVertBarIdx < RebarOptions.Length)
             {
                 var opt = RebarOptions[_selectedVertBarIdx];
-                btnScVertBar.Text = $"{opt.Label} — {opt.Area:0.00} in² (Select)";
+                btnScVertBar.Text = $"{opt.Label} (Selected)";
             }
             if (btnScHoopBar != null && _selectedHoopBarIdx >= 0 && _selectedHoopBarIdx < RebarOptions.Length)
             {
                 var opt = RebarOptions[_selectedHoopBarIdx];
-                btnScHoopBar.Text = $"{opt.Label} — {opt.Area:0.00} in² (Select)";
+                btnScHoopBar.Text = $"{opt.Label} (Selected)";
             }
         }
 

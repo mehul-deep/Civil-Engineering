@@ -544,6 +544,7 @@ namespace WaterTankTool_WFA.Output.SpheroidTank
                 double gammaSoil = (isFinalSchema && ringWall!.ScGammaSoil.HasValue && ringWall.ScGammaSoil.Value > 0) ? ringWall.ScGammaSoil.Value : 125.0;
                 double ka1 = (isFinalSchema && ringWall!.ScKa.HasValue && ringWall.ScKa.Value > 0) ? ringWall.ScKa.Value : 0.30;
                 double ka2 = 0.50;
+                int soilCaseMode = 1; // Driven directly by selected Active Earth Coeff. Ka (0.30, 0.50, or custom)
 
                 string vertBarLbl = (isFinalSchema && !string.IsNullOrWhiteSpace(ringWall!.VertBarLabel)) ? ringWall.VertBarLabel! : "#5";
                 double vertBarArea = (isFinalSchema && ringWall!.VertBarArea.HasValue && ringWall.VertBarArea.Value > 0) ? ringWall.VertBarArea.Value : 0.31;
@@ -595,7 +596,8 @@ namespace WaterTankTool_WFA.Output.SpheroidTank
                 double ashLoad2 = rwEq.RequiredHoopSteelLoadBasedIn2PerFt(th2KipFt, fyKsi, 0.90);
                 double ashMinWall = rwEq.ApiMinHorizontalSteelTotalIn2(tw, hw);
                 double ashMin1Ft = rwEq.ApiMinHorizontalSteelPerFtIn2(tw);
-                double ashGov1Ft = Math.Max(ashMin1Ft, Math.Max(ashLoad1, ashLoad2));
+                double ashLoadGov = soilCaseMode == 1 ? ashLoad1 : (soilCaseMode == 2 ? ashLoad2 : Math.Max(ashLoad1, ashLoad2));
+                double ashGov1Ft = Math.Max(ashMin1Ft, ashLoadGov);
                 double sHoopThIn = rwEq.TheoreticalHorizontalSpacingIn(hoopBarArea, ashGov1Ft);
                 double hEffIn = rwEq.EffectiveWallHeightForHoopsIn(hw, coverIn, dbHoopIn);
                 int nHoopSpacesMin = rwEq.RequiredMinHoopSpaces(hEffIn, sHoopThIn);
@@ -612,7 +614,7 @@ namespace WaterTankTool_WFA.Output.SpheroidTank
                 double asReq2 = rwEq.RequiredFlexuralSteelPerFtIn2(mu2Fact, dDesignIn, fcKsi, fyKsi, 12.0, 0.90);
                 double asvMinTotal = rwEq.ApiMinVerticalSteelTotalIn2(agIn2);
                 double asvMin1Ft = rwEq.ApiMinVerticalSteelPerFtIn2(tw);
-                double asReqFlexGov = Math.Max(asReq1, asReq2);
+                double asReqFlexGov = soilCaseMode == 1 ? asReq1 : (soilCaseMode == 2 ? asReq2 : Math.Max(asReq1, asReq2));
                 int vertCount = rwEq.AutoVerticalBarsPerFace(dcl, tw, coverIn, dbVertIn, vertBarArea, 12.0, asReqFlexGov);
 
                 double roBarIn = roIn - coverIn - (dbVertIn / 2.0);
@@ -624,14 +626,15 @@ namespace WaterTankTool_WFA.Output.SpheroidTank
                 double rhoG = agIn2 > 0 ? (asVertTotal / agIn2) : 0;
                 bool vertMinPass = asVertTotal >= asvMinTotal;
 
-                double muGovLocal = Math.Max(mu1Fact, mu2Fact);
+                double muGovLocal = soilCaseMode == 1 ? mu1Fact : (soilCaseMode == 2 ? mu2Fact : Math.Max(mu1Fact, mu2Fact));
                 double sFlexEval = Math.Max(12.0, soIn);
                 double asTensionFace1Ft = vertBarArea * (12.0 / sFlexEval);
                 var localFlex = rwEq.PreliminaryFlexuralStrengthPerFt(asTensionFace1Ft, dDesignIn, fcKsi, fyKsi, 12.0, 0.90);
                 double localFlexCD = muGovLocal > 0 ? (localFlex.phiMnKipFt / muGovLocal) : 0;
                 bool localFlexPass = localFlex.phiMnKipFt >= muGovLocal;
 
-                double vu2Fact = Math.Round(1.6 * Math.Max(fh1KipFt, fh2KipFt), 3);
+                double fhGov = soilCaseMode == 1 ? fh1KipFt : (soilCaseMode == 2 ? fh2KipFt : Math.Max(fh1KipFt, fh2KipFt));
+                double vu2Fact = Math.Round(1.6 * fhGov, 3);
                 var localShear = rwEq.PreliminaryOneWayShearCapacityKipPerFt(fcPsi, dDesignIn, 12.0, 1.0, 0.75);
                 bool localShearPass = localShear.phiVcKips >= vu2Fact;
 
@@ -665,12 +668,12 @@ namespace WaterTankTool_WFA.Output.SpheroidTank
                 row = AddDataRow(ws, row, "Volume Vw (ft³) / Self-Wt Ww (kips)", $"{vwFt3:N2} / {wwKips:F2} (1.2Ww = {wwFactored:F2})", "Factored Axial Pu / Pu,total (kips)", $"{rwP:N2} / {puTotalKips:N2}");
                 row = AddDataRow(ws, row, "Eccentricity e vs Kern Radius k (in)", $"{eccFt:F3}' ({eccIn:F2}\") vs {kernIn:F2}\"", "Annular Ix (ft⁴) / Section Mod Sx (ft³)", $"{ixFt4:N2} / {sxFt3:N2}");
                 row = AddDataRow(ws, row, "Elastic Stress fa / fb (ksf)", $"{faKsf:F3} / {fbKsf:F3}", "Max / Min Concrete Stress (ksf / psi)", $"{fmaxKsf:F3} / {fminKsf:F3} ksf ({fmaxPsi:F2} / {fminPsi:F2} psi)");
-                row = AddDataRow(ws, row, "Soil Pressure σv / ph1 / ph2 (psf)", $"{sigmaVMaxPsf:N0} / {ph1Psf:F1} / {ph2Psf:F1}", "Lateral Force Fh1 / Fh2 (kip/ft)", $"{fh1KipFt:F3} / {fh2KipFt:F3}");
-                row = AddDataRow(ws, row, "Hoop Tension Th1 / Th2 (kip/ft)", $"{th1KipFt:F3} / {th2KipFt:F3}", "Hoop Load Steel (K1 / K2) (in²/ft)", $"{ashLoad1:F4} / {ashLoad2:F4}");
+                row = AddDataRow(ws, row, "Soil Pressure σv / ph (psf)", $"{sigmaVMaxPsf:N0} / {ph1Psf:F1} (Ka={ka1:0.####})", "Lateral Force Fh (kip/ft)", Math.Round(fh1KipFt, 3));
+                row = AddDataRow(ws, row, "Hoop Tension Th (kip/ft)", Math.Round(th1KipFt, 3), "Hoop Load Steel As,h (in²/ft)", Math.Round(ashLoad1, 4));
                 row = AddDataRow(ws, row, "API Min Hoop As,h,min / Gov (in²/ft)", $"{ashMin1Ft:F3} ({ashMinWall:F2} in² tot) / {ashGov1Ft:F3}", "Prelim. Hoop sth / Min Rings per Face", $"{sHoopThIn:F2} in / {nHoopFaceMin} EF ({nHoopFaceMin * 2} tot)");
-                row = AddDataRow(ws, row, "Cantilever Service M1 / M2 (k-ft/ft)", $"{m1Svc:F3} / {m2Svc:F3}", "Factored Moment Mu1 / Mu2 (1.6H)", $"{mu1Fact:F3} / {mu2Fact:F3} kip-ft/ft");
-                row = AddDataRow(ws, row, "Eff. Depth d / As,req (K1 / K2)", $"{dDesignIn:F1}\" ({dExactIn:F2}\") / {asReq1:F4} / {asReq2:F4} in²/ft", "API Min Vert As,v,min / Ratio ρg", $"{asvMinTotal:F2} in² ({asvMin1Ft:F3}/ft) / {rhoG * 100.0:F4}%");
-                row = AddDataRow(ws, row, "Local Flexure φMn / C-D Ratio (K2)", $"{localFlex.phiMnKipFt:F2} kip-ft/ft / C/D = {localFlexCD:F2} ({(localFlexPass ? "PASS" : "FAIL")})", "Local Shear Vu2 vs Vc / φVc (kip/ft)", $"{vu2Fact:F2} vs {localShear.vcKips:F2} / {localShear.phiVcKips:F2} ({(localShearPass ? "PASS" : "FAIL")})");
+                row = AddDataRow(ws, row, "Cantilever Service Moment M (k-ft/ft)", Math.Round(m1Svc, 3), "Factored Moment Mu (1.6H) (k-ft/ft)", Math.Round(mu1Fact, 3));
+                row = AddDataRow(ws, row, "Eff. Depth d / Flexural As,req", $"{dDesignIn:F1}\" ({dExactIn:F2}\") / {asReq1:F4} in²/ft", "API Min Vert As,v,min / Ratio ρg", $"{asvMinTotal:F2} in² ({asvMin1Ft:F3}/ft) / {rhoG * 100.0:F4}%");
+                row = AddDataRow(ws, row, "Local Flexure φMn / C-D Ratio", $"{localFlex.phiMnKipFt:F2} kip-ft/ft / C/D = {localFlexCD:F2} ({(localFlexPass ? "PASS" : "FAIL")})", "Local Shear Vu vs Vc / φVc (kip/ft)", $"{vu2Fact:F2} vs {localShear.vcKips:F2} / {localShear.phiVcKips:F2} ({(localShearPass ? "PASS" : "FAIL")})");
                 row = AddDataRow(ws, row, "Annular P-M Solved c / a / εt / φ", $"{pmWithSw.cIn:F3}\" / {pmWithSw.aIn:F3}\" / {pmWithSw.epsT:F5} / {pmWithSw.phi:F2}", "Annular Comp. Ac / Cc / yc / Mc", $"{pmWithSw.acIn2:N2} in² / {pmWithSw.ccKips:N2} k / {pmWithSw.ycIn:F2}\" / {pmWithSw.mcKipFt:N2} k-ft");
                 row = AddDataRow(ws, row, "Annular Steel ΣFsi / Ms / Pn / Mn", $"{pmWithSw.sumFsKips:N2} k / {pmWithSw.msKipFt:N2} / {pmWithSw.pnKips:N2} k / {pmWithSw.mnKipFt:N2} k-ft", "Annular Design φPn / φMn / DCR", $"{pmWithSw.phiPnKips:N2} k / {pmWithSw.phiMnKipFt:N2} k-ft / {pmWithSw.dcrPM * 100.0:F2}% ({(pmPass ? "PASS" : "FAIL")})");
                 row = AddDataRow(ws, row, "No-SW Sensitivity c / φMn / DCR", $"{pmNoSw.cIn:F3}\" / {pmNoSw.phiMnKipFt:N2} k-ft / {pmNoSw.dcrPM * 100.0:F2}%", "Vertical Rebar Detailing (Outer / Inner)", $"{vertCount} {vertBarLbl} EF ({vertTotal} tot, {asVertTotal:F2} in²) @ {soIn:F2}\" / {siIn:F2}\"");

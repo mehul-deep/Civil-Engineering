@@ -102,5 +102,6 @@ namespace WaterTankTool_WFA.Entity
         public string? VertRebarCallout { get; set; }// e.g. "72 #5 EF"
         public double? SlendernessK { get; set; }    // Legacy effective length factor k
         public int? ScSchemaVersion { get; set; }    // 3 = Final Updated Ring Wall (API 650 Annex B + Full Annular ACI 318-19)
+        public int? ScSoilCaseMode { get; set; }     // 0 = Both (Case 1 & Case 2), 1 = Case 1 (Ka only), 2 = Case 2 (K=0.50 only)
     }
 }

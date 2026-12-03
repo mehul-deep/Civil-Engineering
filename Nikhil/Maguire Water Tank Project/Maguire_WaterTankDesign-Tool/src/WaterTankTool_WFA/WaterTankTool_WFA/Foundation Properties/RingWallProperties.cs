@@ -92,7 +92,7 @@ namespace WaterTankTool_WFA.Foundation_Properties
         private TextBox _txtFootingLd = null!, _txtFootingLdProv = null!, _txtFootingDC = null!;
 
         // Single-Column Results Controls (Final Updated Ring Wall.pdf — API 650 Annex B + ACI 318-19)
-        private TextBox _scLoads = null!, _scDiams = null!, _scRadii = null!, _scWallGeom = null!, _scVolWt = null!;
+        private TextBox _scDiams = null!, _scRadii = null!, _scWallGeom = null!, _scVolWt = null!;
         private TextBox _scEccKern = null!, _scIxSx = null!, _scStressFaFb = null!, _scStressMaxMin = null!;
         private TextBox _scSoilPress = null!, _scSoilForce = null!, _scHoopTension = null!, _scHoopLoadSteel = null!, _scHoopApiMin = null!, _scHoopPrelim = null!;
 
@@ -106,7 +106,7 @@ namespace WaterTankTool_WFA.Foundation_Properties
 
         private void SetupSingleColumnUI()
         {
-            this.Text = "Single-Leg Ring Wall Foundation Design Results (API 650 Annex B / ACI 318-19)";
+            this.Text = "Ring Wall Properties";
             this.Size = new Size(1410, 615);
             this.CenterToScreen();
             tabControl1.Visible = false;
@@ -120,8 +120,7 @@ namespace WaterTankTool_WFA.Foundation_Properties
             int col2 = 482;
             int col3 = 956;
 
-            // Column 1: Geometry, Annular Elastic Stresses & Dual-Case Lateral Soil / Hoop Tension
-            _scLoads = AddScResultRow(pnl, "Loads Pu / Mu / Vu:", ref yL, col1);
+            // Column 1: Geometry, Annular Elastic Stresses & Lateral Soil / Hoop Tension
             _scDiams = AddScResultRow(pnl, "Diameters D_CL / Do / Di (ft):", ref yL, col1);
             _scRadii = AddScResultRow(pnl, "Radii Rm / Ro / Ri (ft):", ref yL, col1);
             _scWallGeom = AddScResultRow(pnl, "Wall tw / Hw / Gross Area Ag:", ref yL, col1);
@@ -130,21 +129,21 @@ namespace WaterTankTool_WFA.Foundation_Properties
             _scIxSx = AddScResultRow(pnl, "Annular Ix / Section Mod. Sx:", ref yL, col1);
             _scStressFaFb = AddScResultRow(pnl, "Elastic Stress fa / fb (ksf):", ref yL, col1);
             _scStressMaxMin = AddScResultRow(pnl, "Max / Min Stress fmax / fmin:", ref yL, col1);
-            _scSoilPress = AddScResultRow(pnl, "Soil σv / ph1 (Ka) / ph2 (0.5):", ref yL, col1);
-            _scSoilForce = AddScResultRow(pnl, "Lateral Force Fh1 / Fh2 / y:", ref yL, col1);
-            _scHoopTension = AddScResultRow(pnl, "Hoop Tension Th1 / Th2 (k/ft):", ref yL, col1);
-            _scHoopLoadSteel = AddScResultRow(pnl, "Hoop Steel Load (K1 / K2):", ref yL, col1);
+            _scSoilPress = AddScResultRow(pnl, "Soil Pressure σv / ph (Ka):", ref yL, col1);
+            _scSoilForce = AddScResultRow(pnl, "Lateral Force Fh / Resultant y:", ref yL, col1);
+            _scHoopTension = AddScResultRow(pnl, "Hoop Tension Th (kip/ft):", ref yL, col1);
+            _scHoopLoadSteel = AddScResultRow(pnl, "Hoop Steel Load As,h:", ref yL, col1);
             _scHoopApiMin = AddScResultRow(pnl, "API Min Hoop As,h,min / Gov:", ref yL, col1);
             _scHoopPrelim = AddScResultRow(pnl, "Prelim. Hoop sth / Min Rings:", ref yL, col1);
 
             // Column 2: Vertical Flexure/Shear, Full Annular P-M & ACI Detailing / Development / Splices
-            _scVertMomentSvc = AddScResultRow(pnl, "Cantilever M1 / M2 (Service):", ref yM, col2);
-            _scVertMomentFact = AddScResultRow(pnl, "Factored Mu1 / Mu2 (1.6H):", ref yM, col2);
-            _scVertReqSteel = AddScResultRow(pnl, "Depth d / As,req (K1 / K2):", ref yM, col2);
+            _scVertMomentSvc = AddScResultRow(pnl, "Cantilever Moment M (Service):", ref yM, col2);
+            _scVertMomentFact = AddScResultRow(pnl, "Factored Moment Mu (1.6H):", ref yM, col2);
+            _scVertReqSteel = AddScResultRow(pnl, "Depth d / Flexural As,req:", ref yM, col2);
             _scVertApiMin = AddScResultRow(pnl, "API Min Vert As,v,min / ρg:", ref yM, col2);
             _scVertFlexCap = AddScResultRow(pnl, "Local Flexure a / Mn / φMn:", ref yM, col2);
-            _scVertFlexCD = AddScResultRow(pnl, "Local Flexure C/D (φMn / Mu2):", ref yM, col2);
-            _scVertShear = AddScResultRow(pnl, "Local Shear Vu2 vs Vc / φVc:", ref yM, col2);
+            _scVertFlexCD = AddScResultRow(pnl, "Local Flexure C/D (φMn / Mu):", ref yM, col2);
+            _scVertShear = AddScResultRow(pnl, "Local Shear Vu vs Vc / φVc:", ref yM, col2);
             _scAnnPuC = AddScResultRow(pnl, "Annular Pu,tot / Solved c / a:", ref yM, col2);
             _scAnnConc = AddScResultRow(pnl, "Comp. Block Ac / Cc / yc / Mc:", ref yM, col2);
             _scAnnSteel = AddScResultRow(pnl, "Steel ΣFsi / Ms / Strain εt:", ref yM, col2);
@@ -286,7 +285,8 @@ namespace WaterTankTool_WFA.Foundation_Properties
             double gammaC = (isFinalSchema && entity!.ScGammaC.HasValue && entity.ScGammaC.Value > 0) ? entity.ScGammaC.Value : 150.0;
             double gammaSoil = (isFinalSchema && entity!.ScGammaSoil.HasValue && entity.ScGammaSoil.Value > 0) ? entity.ScGammaSoil.Value : 125.0;
             double ka1 = (isFinalSchema && entity!.ScKa.HasValue && entity.ScKa.Value > 0) ? entity.ScKa.Value : 0.30;
-            double ka2 = 0.50; // API 650 Annex B, B.4.2.3(a) conservative lateral pressure scenario
+            double ka2 = 0.50;
+            int soilCaseMode = 1; // Driven directly by selected Active Earth Coeff. Ka (0.30, 0.50, or custom)
 
             string vertBarLbl = (isFinalSchema && !string.IsNullOrWhiteSpace(entity!.VertBarLabel)) ? entity.VertBarLabel! : "#5";
             double vertBarArea = (isFinalSchema && entity!.VertBarArea.HasValue && entity.VertBarArea.Value > 0) ? entity.VertBarArea.Value : 0.31;
@@ -343,7 +343,8 @@ namespace WaterTankTool_WFA.Foundation_Properties
             double ashLoad2 = _eq.RequiredHoopSteelLoadBasedIn2PerFt(th2KipFt, fyKsi, 0.90);
             double ashMinWall = _eq.ApiMinHorizontalSteelTotalIn2(tw, hw);
             double ashMin1Ft = _eq.ApiMinHorizontalSteelPerFtIn2(tw);
-            double ashGov1Ft = Math.Max(ashMin1Ft, Math.Max(ashLoad1, ashLoad2));
+            double ashLoadGov = soilCaseMode == 1 ? ashLoad1 : (soilCaseMode == 2 ? ashLoad2 : Math.Max(ashLoad1, ashLoad2));
+            double ashGov1Ft = Math.Max(ashMin1Ft, ashLoadGov);
 
             double sHoopThIn = _eq.TheoreticalHorizontalSpacingIn(hoopBarArea, ashGov1Ft);
             double hEffIn = _eq.EffectiveWallHeightForHoopsIn(hw, coverIn, dbHoopIn);
@@ -365,7 +366,7 @@ namespace WaterTankTool_WFA.Foundation_Properties
 
             double asvMinTotal = _eq.ApiMinVerticalSteelTotalIn2(agIn2);
             double asvMin1Ft = _eq.ApiMinVerticalSteelPerFtIn2(tw);
-            double asReqFlexGov = Math.Max(asReq1, asReq2);
+            double asReqFlexGov = soilCaseMode == 1 ? asReq1 : (soilCaseMode == 2 ? asReq2 : Math.Max(asReq1, asReq2));
             int vertCount = _eq.AutoVerticalBarsPerFace(dcl, tw, coverIn, dbVertIn, vertBarArea, 12.0, asReqFlexGov);
 
             // Actual outer & inner face vertical bar layout (Step 5.2 / Step 6.1)
@@ -380,8 +381,8 @@ namespace WaterTankTool_WFA.Foundation_Properties
             double rhoG = agIn2 > 0 ? (asVertTotal / agIn2) : 0;
             bool vertMinPass = asVertTotal >= asvMinTotal;
 
-            // Step 4.7 Preliminary flexural strength check (governing Case 1 / Case 2 moment)
-            double muGovLocal = Math.Max(mu1Fact, mu2Fact);
+            // Step 4.7 Preliminary flexural strength check (governing selected soil case)
+            double muGovLocal = soilCaseMode == 1 ? mu1Fact : (soilCaseMode == 2 ? mu2Fact : Math.Max(mu1Fact, mu2Fact));
             double sFlexEval = Math.Max(12.0, soIn);
             double asTensionFace1Ft = vertBarArea * (12.0 / sFlexEval);
             var localFlex = _eq.PreliminaryFlexuralStrengthPerFt(asTensionFace1Ft, dDesignIn, fcKsi, fyKsi, 12.0, 0.90);
@@ -389,8 +390,9 @@ namespace WaterTankTool_WFA.Foundation_Properties
             double localFlexDcr = localFlex.phiMnKipFt > 0 ? (muGovLocal / localFlex.phiMnKipFt) : 0;
             bool localFlexPass = localFlex.phiMnKipFt >= muGovLocal;
 
-            // Step 4.8 Preliminary shear verification (governing Case 1 / Case 2 shear)
-            double vu2Fact = Math.Round(1.6 * Math.Max(fh1KipFt, fh2KipFt), 3);
+            // Step 4.8 Preliminary shear verification (governing selected soil case)
+            double fhGov = soilCaseMode == 1 ? fh1KipFt : (soilCaseMode == 2 ? fh2KipFt : Math.Max(fh1KipFt, fh2KipFt));
+            double vu2Fact = Math.Round(1.6 * fhGov, 3);
             var localShear = _eq.PreliminaryOneWayShearCapacityKipPerFt(fcPsi, dDesignIn, 12.0, 1.0, 0.75);
             bool localShearPass = localShear.phiVcKips >= vu2Fact;
 
@@ -421,7 +423,6 @@ namespace WaterTankTool_WFA.Foundation_Properties
             double lspHoopAdopt = _eq.AdoptedLapSpliceIn(lspHoopCalc);
 
             // --- Populate Column 1 ---
-            _scLoads.Text = $"{pVal:F2} k / {muVal:F2} k-ft / {vuVal:F2} k";
             _scDiams.Text = $"{dcl:F2} / {doFt:F2} / {diFt:F2} ft";
             _scRadii.Text = $"{rmFt:F2} / {roFt:F2} / {riFt:F2} ft";
             _scWallGeom.Text = $"{tw:F2}' ({tw * 12:F0}\") / {hw:F2}' / {agFt2:F2} ft² ({agIn2:N0} in²)";
@@ -432,17 +433,17 @@ namespace WaterTankTool_WFA.Foundation_Properties
             _scIxSx.Text = $"{ixFt4:N2} ft⁴ / {sxFt3:N2} ft³";
             _scStressFaFb.Text = $"fa = {faKsf:F3} / fb = {fbKsf:F3} ksf";
             _scStressMaxMin.Text = $"{fmaxKsf:F3} / {fminKsf:F3} ksf ({fmaxPsi:F2} / {fminPsi:F2} psi)";
-            _scSoilPress.Text = $"{sigmaVMaxPsf:N0} / {ph1Psf:F1} / {ph2Psf:F1} psf";
-            _scSoilForce.Text = $"{fh1KipFt:F3} / {fh2KipFt:F3} k/ft / y = {ySoilFt:F2}'";
-            _scHoopTension.Text = $"{th1KipFt:F3} / {th2KipFt:F3} k/ft (Rm={rmFt:F2}')";
-            _scHoopLoadSteel.Text = $"{ashLoad1:F4} (K={ka1:0.##}) / {ashLoad2:F4} (K=0.50) in²/ft";
+            _scSoilPress.Text = $"{sigmaVMaxPsf:N0} / {ph1Psf:F1} psf (Ka = {ka1:0.####})";
+            _scSoilForce.Text = $"Fh = {fh1KipFt:F3} k/ft / y = {ySoilFt:F2} ft";
+            _scHoopTension.Text = $"Th = {th1KipFt:F3} k/ft (Rm = {rmFt:F2} ft)";
+            _scHoopLoadSteel.Text = $"{ashLoad1:F4} in²/ft (Ka = {ka1:0.####})";
             _scHoopApiMin.Text = $"{ashMin1Ft:F3} in²/ft ({ashMinWall:F2} in²) / Gov={ashGov1Ft:F3}";
             _scHoopPrelim.Text = $"sth={sHoopThIn:F2}\" / Min {nHoopFaceMin}/face ({nHoopTotMin} tot) @ {sHoopPrelimIn:F2}\"";
 
             // --- Populate Column 2 ---
-            _scVertMomentSvc.Text = $"M1={m1Svc:F3} / M2={m2Svc:F3} kip-ft/ft";
-            _scVertMomentFact.Text = $"Mu1={mu1Fact:F3} / Mu2={mu2Fact:F3} kip-ft/ft";
-            _scVertReqSteel.Text = $"d={dDesignIn:F1}\" ({dExactIn:F2}\") / {asReq1:F4} / {asReq2:F4} in²/ft";
+            _scVertMomentSvc.Text = $"M = {m1Svc:F3} kip-ft/ft (Ka = {ka1:0.####})";
+            _scVertMomentFact.Text = $"Mu = {mu1Fact:F3} kip-ft/ft ({mu1Fact * 12.0:F2} k-in/ft)";
+            _scVertReqSteel.Text = $"d = {dDesignIn:F1}\" ({dExactIn:F2}\") / As,req = {asReq1:F4} in²/ft";
             _scVertApiMin.Text = $"{asvMinTotal:F2} in² ({asvMin1Ft:F3}/ft) / ρg={rhoG * 100.0:F4}% ({(vertMinPass ? "PASS" : "FAIL")})";
             _scVertApiMin.BackColor = vertMinPass ? Color.LightGreen : Color.LightCoral;
             _scVertFlexCap.Text = $"a={localFlex.aIn:F3}\" / Mn={localFlex.mnKipIn:F2} k-in / φMn={localFlex.phiMnKipFt:F2} k-ft";
