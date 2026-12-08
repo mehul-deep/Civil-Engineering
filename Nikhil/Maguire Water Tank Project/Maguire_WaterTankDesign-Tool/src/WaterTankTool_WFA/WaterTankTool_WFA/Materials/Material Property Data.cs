@@ -30,9 +30,11 @@ namespace WaterTankTool_WFA
             _waterTankForm = waterTankForm;
             
             richTextBox1.Text = NotesManager.Notes.MaterialNotes ?? "Pre Loaded values are Standard values";
-            
-
-
+            ModernInputFormTheme.Attach(
+                this,
+                "Add Structural Material",
+                "ASTM steel yield strength, tensile strength, modulus & unit weight",
+                InputFormCategory.Material);
         }
 
 
@@ -46,6 +48,11 @@ namespace WaterTankTool_WFA
             richTextBox1.Text = NotesManager.Notes.MaterialNotes ?? "Pre Loaded values are Standard values";
 
             ModifyDialogBox();
+            ModernInputFormTheme.Attach(
+                this,
+                "Edit Structural Material",
+                "Update ASTM steel mechanical properties for this project",
+                InputFormCategory.Material);
         }
 
         private void label9_Click(object sender, EventArgs e)

@@ -17,6 +17,11 @@ namespace WaterTankTool_WFA.Load
         {
             InitializeComponent();
             richTextBox1.Text = NotesManager.Notes.WaterLoadNotes ?? "";
+            ModernInputFormTheme.Attach(
+                this,
+                "Water Load Parameters",
+                "Hydrostatic stored water load notes & tank liquid weight settings",
+                InputFormCategory.Gravity);
 
         }
 

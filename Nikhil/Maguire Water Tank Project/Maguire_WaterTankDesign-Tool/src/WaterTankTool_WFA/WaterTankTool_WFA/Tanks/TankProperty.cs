@@ -31,6 +31,11 @@ namespace WaterTankTool_WFA
 
             _context = context;
             FillTextBoxValues();
+            ModernInputFormTheme.Attach(
+                this,
+                "Tank Capacity & Mass Properties",
+                "Review and confirm steel weight, stored water weight, projected area & centroid",
+                InputFormCategory.Model);
         }
 
         private void FillTextBoxValues()

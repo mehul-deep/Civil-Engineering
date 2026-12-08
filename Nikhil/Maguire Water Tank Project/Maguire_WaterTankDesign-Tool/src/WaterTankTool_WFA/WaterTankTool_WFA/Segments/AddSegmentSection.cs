@@ -31,6 +31,11 @@ namespace WaterTankTool_WFA
             _context = WaterTankDbContext.GetInstance();
 
             setComboboxItems();
+            ModernInputFormTheme.Attach(
+                this,
+                "Add Segment Section",
+                "Choose a tank geometry shape and assign a structural steel material",
+                InputFormCategory.Model);
 
         }
 
@@ -49,6 +54,12 @@ namespace WaterTankTool_WFA
                 label3.Visible = false;
                 pictureBox2.Visible = false;
             }
+
+            ModernInputFormTheme.Attach(
+                this,
+                _type == TankType.MultiColumn ? "Add Multi-Leg Segment" : "Add Single-Leg Segment",
+                "Choose a tank geometry shape and assign a structural steel material",
+                InputFormCategory.Model);
 
         }
 

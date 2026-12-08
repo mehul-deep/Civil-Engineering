@@ -232,6 +232,7 @@ namespace WaterTankTool_WFA
             maskedTextBox4.TextChanged += InputFields_TextChanged;
             maskedTextBox5.TextChanged += InputFields_TextChanged;
             this.FormClosing += SegmentDialogBox_FormClosing;
+            AttachModernTheme("Segment Geometry Parameters");
         }
 
         //public SegmentDialogBox(string segmentType, WaterTank waterTankForm)
@@ -264,6 +265,7 @@ namespace WaterTankTool_WFA
             FillTankCombo();
             this.FormClosing += SegmentDialogBox_FormClosing;
             comboBox1.SelectedIndexChanged += comboBox1_SelectedIndexChanged;
+            AttachModernTheme(string.IsNullOrWhiteSpace(segmentType) ? "Segment Geometry Parameters" : $"Configure {segmentType} Segment");
         }
 
         public SegmentDialogBox(string segmentType, WaterTank waterTankForm, string formTitle)
@@ -284,6 +286,7 @@ namespace WaterTankTool_WFA
             FillTankCombo();
             this.FormClosing += SegmentDialogBox_FormClosing;
             comboBox1.SelectedIndexChanged += comboBox1_SelectedIndexChanged;
+            AttachModernTheme(string.IsNullOrWhiteSpace(formTitle) ? "Segment Geometry Parameters" : formTitle);
         }
 
         public SegmentDialogBox(int segmentNumber, string dialogType, WaterTank waterTankForm)
@@ -305,6 +308,16 @@ namespace WaterTankTool_WFA
 
             this.FormClosing += SegmentDialogBox_FormClosing;
             comboBox1.SelectedIndexChanged += comboBox1_SelectedIndexChanged;
+            AttachModernTheme($"Modify Segment #{segmentNumber}");
+        }
+
+        private void AttachModernTheme(string title)
+        {
+            ModernInputFormTheme.Attach(
+                this,
+                title,
+                "Define diameters, wall plate thickness, elevations & capacity preset",
+                InputFormCategory.Model);
         }
 
         private void FillTankCombo()

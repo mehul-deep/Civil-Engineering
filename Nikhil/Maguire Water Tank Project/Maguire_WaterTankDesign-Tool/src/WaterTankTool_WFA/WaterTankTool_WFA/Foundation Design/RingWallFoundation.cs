@@ -51,6 +51,15 @@ namespace WaterTankTool_WFA.Foundation_Design
             _context = WaterTankDbContext.GetInstance();
             this.Load += RingWallFoundation_Load;
             button1.Click += Button1_Click;
+            ModernInputFormTheme.Attach(
+                this,
+                AppState.CurrentTankType == TankType.MultiColumn
+                    ? "Multi-Leg Concrete Pedestal Design"
+                    : "Annular Ring-Wall Foundation Design",
+                AppState.CurrentTankType == TankType.MultiColumn
+                    ? "ACI 318-19 pedestal dimensions, reinforcement & concrete properties"
+                    : "API 650 Annex B & ACI 318-19 ring-wall geometry, earth pressure & rebar",
+                InputFormCategory.Foundation);
         }
 
         private void RingWallFoundation_Load(object? sender, EventArgs e)
@@ -71,7 +80,7 @@ namespace WaterTankTool_WFA.Foundation_Design
             if (AppState.CurrentTankType == TankType.MultiColumn)
             {
                 this.Text = "Multi-Leg Pedestal Foundation";
-                this.Size = new Size(670, 455);
+                this.Size = new Size(712, 455);
                 this.FormBorderStyle = FormBorderStyle.FixedDialog;
                 this.MaximizeBox = false;
 
@@ -80,21 +89,21 @@ namespace WaterTankTool_WFA.Foundation_Design
                 {
                     Text = "Governing Loads & ACI Factors",
                     Location = new Point(12, 12),
-                    Size = new Size(295, 355)
+                    Size = new Size(305, 355)
                 };
                 this.Controls.Add(groupBoxLoads);
 
                 int yLoad = 30;
-                txtNumLegs = AddFieldToGroup(groupBoxLoads, "Number of Legs:", yLoad, true);
-                txtPu = AddFieldToGroup(groupBoxLoads, "Axial Pu (kips):", yLoad + 28, true);
-                txtMu = AddFieldToGroup(groupBoxLoads, "Moment Mu (k-ft):", yLoad + 56, true);
-                txtVu = AddFieldToGroup(groupBoxLoads, "Shear Vu (kips):", yLoad + 84, true);
+                txtNumLegs = AddFieldToGroup(groupBoxLoads, "Number of Legs:", yLoad, true, 165);
+                txtPu = AddFieldToGroup(groupBoxLoads, "Axial Pu (kips):", yLoad + 28, true, 165);
+                txtMu = AddFieldToGroup(groupBoxLoads, "Moment Mu (k-ft):", yLoad + 56, true, 165);
+                txtVu = AddFieldToGroup(groupBoxLoads, "Shear Vu (kips):", yLoad + 84, true, 165);
 
                 Label lblNote = new Label
                 {
                     Text = "Note: Loads and leg count are automatically\ninherited from Tank Analysis & Anchor Bolt.",
                     Location = new Point(12, yLoad + 118),
-                    Size = new Size(270, 38),
+                    Size = new Size(280, 38),
                     ForeColor = Color.DimGray
                 };
                 groupBoxLoads.Controls.Add(lblNote);
@@ -114,7 +123,7 @@ namespace WaterTankTool_WFA.Foundation_Design
                            "1.     Spirals      0.75       0.85 Po\n" +
                            "2.     Tied          0.65       0.80 Po",
                     Location = new Point(12, yLoad + 188),
-                    Size = new Size(268, 62),
+                    Size = new Size(278, 62),
                     BorderStyle = BorderStyle.FixedSingle,
                     BackColor = Color.FromArgb(248, 249, 250),
                     Padding = new Padding(6, 4, 6, 4)
@@ -123,8 +132,8 @@ namespace WaterTankTool_WFA.Foundation_Design
 
                 // --- GroupBox 2: Pedestal Geometry & Material ---
                 groupBox2.Text = "Pedestal Geometry & Material";
-                groupBox2.Location = new Point(318, 12);
-                groupBox2.Size = new Size(322, 355);
+                groupBox2.Location = new Point(328, 12);
+                groupBox2.Size = new Size(354, 355);
 
                 label1.Visible = textBox1.Visible = false;
                 label2.Visible = textBox2.Visible = false;
@@ -137,24 +146,24 @@ namespace WaterTankTool_WFA.Foundation_Design
                 label9.Visible = textBox9.Visible = false;
                 label10.Visible = textBox10.Visible = false;
 
-                int startY = 24;
+                int startY = 26;
                 int gapY = 31;
 
-                txtFcPrime = AddFieldToGroup(groupBox2, "Concrete f'c (ksi):", startY, false, 175);
-                txtFy = AddFieldToGroup(groupBox2, "Steel fy (ksi):", startY + gapY * 1, false, 175);
+                txtFcPrime = AddFieldToGroup(groupBox2, "Concrete f'c (ksi):", startY, false, 198);
+                txtFy = AddFieldToGroup(groupBox2, "Steel fy (ksi):", startY + gapY * 1, false, 198);
 
                 // Transverse Reinforcement Shape Selector + Auto-populated φ box
                 Label lblTrans = new Label { Text = "Transverse Reinf. (φ):", Location = new Point(12, startY + gapY * 2 + 3), AutoSize = true };
                 cmbTransverse = new ComboBox
                 {
-                    Location = new Point(175, startY + gapY * 2),
-                    Size = new Size(82, 23),
+                    Location = new Point(198, startY + gapY * 2),
+                    Size = new Size(88, 23),
                     DropDownStyle = ComboBoxStyle.DropDownList
                 };
                 cmbTransverse.Items.AddRange(new object[] { "1. Spirals", "2. Tied" });
                 txtPhi = new TextBox
                 {
-                    Location = new Point(262, startY + gapY * 2),
+                    Location = new Point(292, startY + gapY * 2),
                     Size = new Size(46, 23),
                     ReadOnly = true,
                     BackColor = Color.FromArgb(240, 240, 240),
@@ -169,16 +178,16 @@ namespace WaterTankTool_WFA.Foundation_Design
                 groupBox2.Controls.Add(cmbTransverse);
                 groupBox2.Controls.Add(txtPhi);
 
-                txtHef = AddFieldToGroup(groupBox2, "Embedment Depth hef (in):", startY + gapY * 3, false, 175);
-                txtHp = AddFieldToGroup(groupBox2, "Pedestal Clear Height Hp (ft):", startY + gapY * 4, false, 175);
-                txtGammaC = AddFieldToGroup(groupBox2, "Concrete Unit Wt (pcf):", startY + gapY * 5, false, 175);
-                txtPedestalB = AddFieldToGroup(groupBox2, "Pedestal Size B (in):", startY + gapY * 6, false, 175);
-                txtPedestalL = AddFieldToGroup(groupBox2, "Pedestal Size L (in):", startY + gapY * 7, false, 175);
-                txtPedestalAs = AddFieldToGroup(groupBox2, "Provided Pedestal As (in2):", startY + gapY * 8, false, 175);
-                txtFootingAs = AddFieldToGroup(groupBox2, "Provided Dev. Length (in):", startY + gapY * 9, false, 175);
+                txtHef = AddFieldToGroup(groupBox2, "Embedment Depth hef (in):", startY + gapY * 3, false, 198);
+                txtHp = AddFieldToGroup(groupBox2, "Pedestal Clear Height Hp (ft):", startY + gapY * 4, false, 198);
+                txtGammaC = AddFieldToGroup(groupBox2, "Concrete Unit Wt (pcf):", startY + gapY * 5, false, 198);
+                txtPedestalB = AddFieldToGroup(groupBox2, "Pedestal Size B (in):", startY + gapY * 6, false, 198);
+                txtPedestalL = AddFieldToGroup(groupBox2, "Pedestal Size L (in):", startY + gapY * 7, false, 198);
+                txtPedestalAs = AddFieldToGroup(groupBox2, "Provided Pedestal As (in²):", startY + gapY * 8, false, 198);
+                txtFootingAs = AddFieldToGroup(groupBox2, "Provided Dev. Length (in):", startY + gapY * 9, false, 198);
 
-                button1.Location = new Point(235, 380);
-                button2.Location = new Point(335, 380);
+                button1.Location = new Point(255, 380);
+                button2.Location = new Point(355, 380);
             }
         }
 
@@ -1160,6 +1169,7 @@ namespace WaterTankTool_WFA.Foundation_Design
                 dlg.Controls.Add(btnCancel);
                 dlg.AcceptButton = btnSelect;
                 dlg.CancelButton = btnCancel;
+                ModernInputFormTheme.Attach(dlg, "Select Reinforcing Bar Size", "ASTM A615 / ACI 318 standard rebar sizes", InputFormCategory.Foundation, addHeader: false);
                 dlg.ShowDialog(this);
             }
         }

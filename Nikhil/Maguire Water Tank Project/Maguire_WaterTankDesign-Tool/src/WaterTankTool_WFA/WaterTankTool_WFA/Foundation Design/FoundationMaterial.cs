@@ -15,6 +15,11 @@ namespace WaterTankTool_WFA.Foundation_Design
         public FoundationMaterial()
         {
             InitializeComponent();
+            ModernInputFormTheme.Attach(
+                this,
+                "Foundation Material Properties",
+                "Concrete compressive strength (f'c) and reinforcing steel yield strength (fy)",
+                InputFormCategory.Material);
         }
     }
 }

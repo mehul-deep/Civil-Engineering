@@ -17,6 +17,26 @@ namespace WaterTankTool_WFA.Foundation_Properties
     {
         private readonly WaterTankDbContext _context;
 
+        // Single-Leg Tabbed UI Controls (strictly isolated from Multi-Leg)
+        private bool _scUiInitialized = false;
+        private Panel _scCardStatus = null!, _scCardLayout = null!, _scCardInter = null!, _scCardBreak = null!;
+        private Label _lblScStatusVal = null!, _lblScStatusSub = null!;
+        private Label _lblScLayoutVal = null!, _lblScLayoutSub = null!;
+        private Label _lblScInterVal = null!, _lblScInterSub = null!;
+        private Label _lblScBreakVal = null!, _lblScBreakSub = null!;
+        private TabControl _scTabControl = null!;
+        private DataGridView _dgvScSummary = null!, _dgvScGeom = null!, _dgvScStrength = null!, _dgvScBolts = null!;
+
+        // Multi-Leg Tabbed UI Controls (UI presentation only — zero calculation changes)
+        private bool _mcUiInitialized = false;
+        private Panel _mcCardStatus = null!, _mcCardDemands = null!, _mcCardInter = null!, _mcCardEdge = null!;
+        private Label _lblMcStatusVal = null!, _lblMcStatusSub = null!;
+        private Label _lblMcDemandsVal = null!, _lblMcDemandsSub = null!;
+        private Label _lblMcInterVal = null!, _lblMcInterSub = null!;
+        private Label _lblMcEdgeVal = null!, _lblMcEdgeSub = null!;
+        private TabControl _mcTabControl = null!;
+        private DataGridView _dgvMcSummary = null!, _dgvMcLoadsSteel = null!, _dgvMcConcrete = null!;
+
         public AnchorBoltProperties()
         {
             InitializeComponent();
@@ -24,11 +44,163 @@ namespace WaterTankTool_WFA.Foundation_Properties
             _context = WaterTankDbContext.GetInstance();
 
             this.Load += AnchorBoltProperties_Load;
+            ModernInputFormTheme.Attach(
+                this,
+                AppState.CurrentTankType == TankType.MultiColumn
+                    ? "Multi-Leg Anchor Bolt Design Results"
+                    : "Single-Leg Anchor Bolt Design Results",
+                "ACI 318-19 Chapter 17 anchorage demand, strength interaction & concrete checks",
+                InputFormCategory.Results);
         }
 
         private void AnchorBoltProperties_Load(object? sender, EventArgs e)
         {
+            AppState.Load();
+            if (AppState.CurrentTankType == TankType.MultiColumn)
+            {
+                SetupMultiColumnUI();
+            }
+            else
+            {
+                SetupSingleColumnUI();
+            }
             LoadAnchorBoltCalculatedValues();
+        }
+
+        private void SetupMultiColumnUI()
+        {
+            if (_mcUiInitialized) return;
+            _mcUiInitialized = true;
+
+            foreach (Control ctrl in this.Controls)
+            {
+                ctrl.Visible = false;
+            }
+
+            this.Text = "Multi-Leg Anchor Bolt Properties";
+            this.Size = new Size(1020, 620);
+            this.MinimumSize = new Size(920, 540);
+            this.FormBorderStyle = FormBorderStyle.Sizable;
+            this.MaximizeBox = true;
+            this.CenterToScreen();
+            this.BackColor = Color.White;
+            this.Font = new Font("Segoe UI", 9F, FontStyle.Regular);
+
+            var banner = SingleColumnResultsUiHelper.CreateSummaryBanner(
+                "OVERALL STATUS", "PER-BOLT DEMANDS", "INTERACTION CHECK", "EDGE DISTANCE");
+            _mcCardStatus = banner.card1; _lblMcStatusVal = banner.val1; _lblMcStatusSub = banner.sub1;
+            _mcCardDemands = banner.card2; _lblMcDemandsVal = banner.val2; _lblMcDemandsSub = banner.sub2;
+            _mcCardInter = banner.card3; _lblMcInterVal = banner.val3; _lblMcInterSub = banner.sub3;
+            _mcCardEdge = banner.card4; _lblMcEdgeVal = banner.val4; _lblMcEdgeSub = banner.sub4;
+
+            Panel pnlTabHost = new Panel
+            {
+                Dock = DockStyle.Fill,
+                Padding = new Padding(10, 8, 10, 10),
+                BackColor = Color.White
+            };
+
+            _mcTabControl = SingleColumnResultsUiHelper.CreateTabControl();
+
+            TabPage tabSummary = new TabPage("Summary & Checks") { BackColor = Color.White, Padding = new Padding(6) };
+            _dgvMcSummary = SingleColumnResultsUiHelper.CreateEngineeringGrid(
+                "Design Check / Item", "Criterion / Symbol", "Result (Demand vs Capacity)", "Status / Value", 34, 20, 28, 18);
+            tabSummary.Controls.Add(_dgvMcSummary);
+            _mcTabControl.TabPages.Add(tabSummary);
+
+            TabPage tabLoads = new TabPage("Loads & Steel Capacities") { BackColor = Color.White, Padding = new Padding(6) };
+            _dgvMcLoadsSteel = SingleColumnResultsUiHelper.CreateEngineeringGrid();
+            tabLoads.Controls.Add(_dgvMcLoadsSteel);
+            _mcTabControl.TabPages.Add(tabLoads);
+
+            TabPage tabConc = new TabPage("Concrete & Edge Distance") { BackColor = Color.White, Padding = new Padding(6) };
+            _dgvMcConcrete = SingleColumnResultsUiHelper.CreateEngineeringGrid();
+            tabConc.Controls.Add(_dgvMcConcrete);
+            _mcTabControl.TabPages.Add(tabConc);
+
+            _mcTabControl.SelectedIndexChanged += (s, e) => ClearAllMcSelections();
+
+            pnlTabHost.Controls.Add(_mcTabControl);
+            this.Controls.Add(pnlTabHost);
+            this.Controls.Add(banner.banner);
+        }
+
+        private void ClearAllMcSelections()
+        {
+            _dgvMcSummary?.ClearSelection();
+            _dgvMcLoadsSteel?.ClearSelection();
+            _dgvMcConcrete?.ClearSelection();
+        }
+
+        private void SetupSingleColumnUI()
+        {
+            if (_scUiInitialized) return;
+            _scUiInitialized = true;
+
+            foreach (Control ctrl in this.Controls)
+            {
+                ctrl.Visible = false;
+            }
+
+            this.Text = "Anchor Bolt Properties";
+            this.Size = new Size(1020, 620);
+            this.MinimumSize = new Size(920, 540);
+            this.FormBorderStyle = FormBorderStyle.Sizable;
+            this.MaximizeBox = true;
+            this.CenterToScreen();
+            this.BackColor = Color.White;
+            this.Font = new Font("Segoe UI", 9F, FontStyle.Regular);
+
+            var banner = SingleColumnResultsUiHelper.CreateSummaryBanner(
+                "OVERALL STATUS", "BOLT LAYOUT", "INTERACTION CHECK", "CONCRETE BREAKOUT");
+            _scCardStatus = banner.card1; _lblScStatusVal = banner.val1; _lblScStatusSub = banner.sub1;
+            _scCardLayout = banner.card2; _lblScLayoutVal = banner.val2; _lblScLayoutSub = banner.sub2;
+            _scCardInter = banner.card3; _lblScInterVal = banner.val3; _lblScInterSub = banner.sub3;
+            _scCardBreak = banner.card4; _lblScBreakVal = banner.val4; _lblScBreakSub = banner.sub4;
+
+            Panel pnlTabHost = new Panel
+            {
+                Dock = DockStyle.Fill,
+                Padding = new Padding(10, 8, 10, 10),
+                BackColor = Color.White
+            };
+
+            _scTabControl = SingleColumnResultsUiHelper.CreateTabControl();
+
+            TabPage tabSummary = new TabPage("Summary & Checks") { BackColor = Color.White, Padding = new Padding(6) };
+            _dgvScSummary = SingleColumnResultsUiHelper.CreateEngineeringGrid(
+                "Design Check / Item", "Criterion / Symbol", "Result (Demand vs Capacity)", "Status / Value", 34, 20, 28, 18);
+            tabSummary.Controls.Add(_dgvScSummary);
+            _scTabControl.TabPages.Add(tabSummary);
+
+            TabPage tabGeom = new TabPage("Geometry & Spacing") { BackColor = Color.White, Padding = new Padding(6) };
+            _dgvScGeom = SingleColumnResultsUiHelper.CreateEngineeringGrid();
+            tabGeom.Controls.Add(_dgvScGeom);
+            _scTabControl.TabPages.Add(tabGeom);
+
+            TabPage tabStrength = new TabPage("Strength & Breakout") { BackColor = Color.White, Padding = new Padding(6) };
+            _dgvScStrength = SingleColumnResultsUiHelper.CreateEngineeringGrid();
+            tabStrength.Controls.Add(_dgvScStrength);
+            _scTabControl.TabPages.Add(tabStrength);
+
+            TabPage tabBolts = new TabPage("Bolt Coordinates") { BackColor = Color.White, Padding = new Padding(6) };
+            _dgvScBolts = SingleColumnResultsUiHelper.CreateBoltCoordinatesGrid();
+            tabBolts.Controls.Add(_dgvScBolts);
+            _scTabControl.TabPages.Add(tabBolts);
+
+            _scTabControl.SelectedIndexChanged += (s, e) => ClearAllScSelections();
+
+            pnlTabHost.Controls.Add(_scTabControl);
+            this.Controls.Add(pnlTabHost);
+            this.Controls.Add(banner.banner);
+        }
+
+        private void ClearAllScSelections()
+        {
+            _dgvScSummary?.ClearSelection();
+            _dgvScGeom?.ClearSelection();
+            _dgvScStrength?.ClearSelection();
+            _dgvScBolts?.ClearSelection();
         }
 
         private void LoadAnchorBoltCalculatedValues()
@@ -48,7 +220,6 @@ namespace WaterTankTool_WFA.Foundation_Properties
                 }
 
                 CalculateAnchorBoltValues(anchorBolt);
-                PopulateBoltDropdown(anchorBolt);
             }
             catch (Exception ex)
             {
@@ -85,16 +256,12 @@ namespace WaterTankTool_WFA.Foundation_Properties
             }
 
             double? clearEdgeDistance = null;
+            bool? edgeSafe = null;
             if (anchorBolt.E.HasValue)
             {
                 clearEdgeDistance = eq.ClearEdgeDistance(anchorBolt.E.Value, anchorBolt.Dh);
-                
-                // Section 10: Clear Edge Distance Check
-                // PDF says SAFE if > 1.5 in (absolute minimum)
-                bool isSafe = clearEdgeDistance.Value >= 1.5;
-                labelEdgeDistanceStatus.Text = isSafe ? "PASS" : "FAIL";
-                labelEdgeDistanceStatus.ForeColor = isSafe ? Color.Green : Color.Red;
-                textBox9.BackColor = isSafe ? Color.LightGreen : Color.LightCoral;
+                // Section 10: Clear Edge Distance Check (SAFE if >= 1.5 in)
+                edgeSafe = clearEdgeDistance.Value >= 1.5;
             }
 
             // --- Updated Calculation Logic ---
@@ -159,8 +326,8 @@ namespace WaterTankTool_WFA.Foundation_Properties
 
             double interaction = 0;
             bool interactionPass = false;
-
-            if (tensileCapacity > 0 && shearCapacity > 0)
+            bool hasCapacity = tensileCapacity > 0 && shearCapacity > 0;
+            if (hasCapacity)
             {
                 interaction = eq.InteractionCheck(
                     tensionPerBolt,
@@ -171,74 +338,189 @@ namespace WaterTankTool_WFA.Foundation_Properties
                 interactionPass = eq.InteractionPass(interaction);
             }
 
-            textBox1.Text = area.ToString("F4");
-            textBox2.Text = holeArea.ToString("F4");
-            textBox3.Text = angularSpacing.ToString("F4");
-            textBox6.Text = (arcSpacing * 12.0).ToString("F2"); // Convert to inches
-            textBox7.Text = (chordSpacing * 12.0).ToString("F2"); // Convert to inches
-            textBox8.Text = boltsPerSegment?.ToString("F4") ?? "";
-            textBox9.Text = clearEdgeDistance?.ToString("F4") ?? "";
-            
-            // New Input Reference Fields
-            textBoxTbp.Text = anchorBolt.Tbp.ToString("F4");
-            textBoxMu.Text = anchorBolt.Mu?.ToString("F4") ?? "0.0000";
-            textBoxFcPrime.Text = anchorBolt.FcPrime?.ToString("F4") ?? "0.0000";
-            textBoxHef.Text = anchorBolt.Hef?.ToString("F4") ?? "0.0000";
-            textBoxDistMethod.Text = anchorBolt.DistributionMethod ?? "Circular Group";
-
-            textBox18.Text = totalTensionTu.ToString("F4"); // New field: Total Uplift (Tu)
-            textBox10.Text = tensionPerBolt.ToString("F4");
-            textBox11.Text = shearPerBolt.ToString("F4");
-            textBox12.Text = tensileCapacity > 0 ? tensileCapacity.ToString("F4") : "";
-            textBox13.Text = shearCapacity > 0 ? shearCapacity.ToString("F4") : "";
-
             // --- Sections 15, 16, 17 ---
+            bool? embedmentPass = null;
+            double? designBreakoutCapacity = null;
+            double? breakoutUtilization = null;
+            bool? breakoutPass = null;
+
             if (anchorBolt.Hef.HasValue)
             {
-                // Section 15: Minimum Embedment Check (hef >= 8 * db)
-                bool embedmentPass = anchorBolt.Hef.Value >= (8.0 * anchorBolt.Db);
-                textBox15.Text = embedmentPass ? "PASS" : "FAIL";
-                textBox15.BackColor = embedmentPass ? Color.LightGreen : Color.LightCoral;
-
+                embedmentPass = anchorBolt.Hef.Value >= (8.0 * anchorBolt.Db);
                 if (anchorBolt.FcPrime.HasValue)
                 {
-                    // Section 16: Concrete Breakout Capacity (Factored: phi * Nb)
-                    // kc = 24 for cast-in anchors as per PDF example
                     double breakoutCapacity = eq.ConcreteBreakoutStrength(24, anchorBolt.FcPrime.Value, anchorBolt.Hef.Value);
                     double breakoutCapacityKips = breakoutCapacity / 1000.0;
-                    double designBreakoutCapacity = (anchorBolt.Phi ?? 0.75) * breakoutCapacityKips;
-                    
-                    textBox16.Text = designBreakoutCapacity.ToString("F2"); // Matches PDF Section 16 (1070 kips)
-
-                    // Section 17: Concrete Breakout Utilization
-                    double breakoutUtilization = eq.ConcreteBreakoutUtilization(tensionPerBolt, breakoutCapacityKips, anchorBolt.Phi ?? 0.75);
-                    textBox17.Text = breakoutUtilization.ToString("F4");
-
-                    bool breakoutPass = breakoutUtilization <= 1.0;
-                    textBox17.BackColor = breakoutPass ? Color.LightGreen : Color.LightCoral;
-                    labelBreakoutStatus.Text = breakoutPass ? "PASS" : "FAIL";
-                    labelBreakoutStatus.ForeColor = breakoutPass ? Color.Green : Color.Red;
+                    designBreakoutCapacity = (anchorBolt.Phi ?? 0.75) * breakoutCapacityKips;
+                    breakoutUtilization = eq.ConcreteBreakoutUtilization(tensionPerBolt, breakoutCapacityKips, anchorBolt.Phi ?? 0.75);
+                    breakoutPass = breakoutUtilization.Value <= 1.0;
                 }
             }
-            // --- End Sections 15, 16, 17 ---
 
-            if (tensileCapacity > 0 && shearCapacity > 0)
+            bool allPass =
+                (edgeSafe ?? true) &&
+                (embedmentPass ?? true) &&
+                (breakoutPass ?? true) &&
+                (!hasCapacity || interactionPass);
+
+            string distMethod = string.IsNullOrWhiteSpace(anchorBolt.DistributionMethod)
+                ? "Circular Group"
+                : anchorBolt.DistributionMethod!;
+
+            // --- Populate Pinned Top Summary Banner ---
+            _lblScStatusVal.Text = allPass ? "PASS — ALL CHECKS OK" : "CHECK REQUIRED";
+            _lblScStatusSub.Text = $"Method: {distMethod}";
+            SingleColumnResultsUiHelper.ApplyCardTone(_scCardStatus, _lblScStatusVal,
+                allPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+
+            _lblScLayoutVal.Text = $"{anchorBolt.Nb} Bolts @ Ø{anchorBolt.Db:0.###} in";
+            _lblScLayoutSub.Text = $"Rb = {anchorBolt.Rb:F2} ft | hef = {(anchorBolt.Hef?.ToString("0.##") ?? "—")} in";
+
+            if (hasCapacity)
             {
-                SetInteractionStatus(interaction, interactionPass, false);
+                _lblScInterVal.Text = $"{interaction:F4} ({(interactionPass ? "PASS" : "FAIL")})";
+                _lblScInterSub.Text = $"Tu/b = {tensionPerBolt:F2} k | Vu/b = {shearPerBolt:F2} k";
+                SingleColumnResultsUiHelper.ApplyCardTone(_scCardInter, _lblScInterVal,
+                    interactionPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
             }
             else
             {
-                SetInteractionStatus(null, null, true);
+                _lblScInterVal.Text = "N/A";
+                _lblScInterSub.Text = "Enter Fy or Fu for capacity";
+                SingleColumnResultsUiHelper.ApplyCardTone(_scCardInter, _lblScInterVal, SingleColumnResultsUiHelper.StatusTone.Warn);
             }
 
-            if (boltsPerSegment.HasValue && !boltsPerSegmentIsInteger)
+            if (designBreakoutCapacity.HasValue && breakoutUtilization.HasValue && breakoutPass.HasValue)
             {
-                textBox8.BackColor = Color.Khaki;
+                _lblScBreakVal.Text = $"{breakoutUtilization.Value:F4} ({(breakoutPass.Value ? "PASS" : "FAIL")})";
+                _lblScBreakSub.Text = $"φNb = {designBreakoutCapacity.Value:N2} kip";
+                SingleColumnResultsUiHelper.ApplyCardTone(_scCardBreak, _lblScBreakVal,
+                    breakoutPass.Value ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
             }
             else
             {
-                textBox8.BackColor = Color.White;
+                _lblScBreakVal.Text = "N/A";
+                _lblScBreakSub.Text = "Enter hef and f'c";
+                SingleColumnResultsUiHelper.ApplyCardTone(_scCardBreak, _lblScBreakVal, SingleColumnResultsUiHelper.StatusTone.Normal);
             }
+
+            // --- Tab 1: Summary & Governing Checks ---
+            _dgvScSummary.Rows.Clear();
+            SingleColumnResultsUiHelper.AddGridSection(_dgvScSummary, "Governing Anchor Bolt Design Checks");
+            if (clearEdgeDistance.HasValue && edgeSafe.HasValue)
+            {
+                SingleColumnResultsUiHelper.AddGridRow(_dgvScSummary, "Clear Edge Distance Check", "e_clear ≥ 1.50 in",
+                    $"{clearEdgeDistance.Value:F4} in vs 1.50 in", edgeSafe.Value ? "PASS" : "FAIL",
+                    edgeSafe.Value ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+            }
+            if (embedmentPass.HasValue && anchorBolt.Hef.HasValue)
+            {
+                SingleColumnResultsUiHelper.AddGridRow(_dgvScSummary, "Minimum Embedment Depth Check", "hef ≥ 8 × db",
+                    $"{anchorBolt.Hef.Value:F2} in vs {8.0 * anchorBolt.Db:F2} in", embedmentPass.Value ? "PASS" : "FAIL",
+                    embedmentPass.Value ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+            }
+            if (hasCapacity)
+            {
+                SingleColumnResultsUiHelper.AddGridRow(_dgvScSummary, "Combined Tension–Shear Interaction", "(Tu/φTn)² + (Vu/φVn)² ≤ 1.0",
+                    $"Ratio = {interaction:F4}", interactionPass ? "PASS" : "FAIL",
+                    interactionPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+            }
+            else
+            {
+                SingleColumnResultsUiHelper.AddGridRow(_dgvScSummary, "Combined Tension–Shear Interaction", "(Tu/φTn)² + (Vu/φVn)² ≤ 1.0",
+                    "Missing Fy / Fu", "WARNING", SingleColumnResultsUiHelper.StatusTone.Warn);
+            }
+            if (designBreakoutCapacity.HasValue && breakoutUtilization.HasValue && breakoutPass.HasValue)
+            {
+                SingleColumnResultsUiHelper.AddGridRow(_dgvScSummary, "Concrete Breakout Utilization", "Tu,bolt / φNb ≤ 1.0",
+                    $"{tensionPerBolt:F2} vs {designBreakoutCapacity.Value:N2} kip (Ratio = {breakoutUtilization.Value:F4})",
+                    breakoutPass.Value ? "PASS" : "FAIL",
+                    breakoutPass.Value ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+            }
+
+            SingleColumnResultsUiHelper.AddGridSection(_dgvScSummary, "Key Anchor Bolt Input Echo & Demands");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvScSummary, "Number of Anchor Bolts", "Nb", $"{anchorBolt.Nb}", "bolts");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvScSummary, "Bolt Diameter", "db", $"{anchorBolt.Db:F3}", "in");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvScSummary, "Bolt Circle Radius", "Rb", $"{anchorBolt.Rb:F3}", "ft");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvScSummary, "Base Plate Thickness", "tbp", $"{anchorBolt.Tbp:F4}", "in");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvScSummary, "Overturning Moment", "Mu", $"{(anchorBolt.Mu ?? 0):F4}", "kip-ft");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvScSummary, "Total Uplift Tension Demand", "Tu", $"{totalTensionTu:F4}", "kip");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvScSummary, "Load Distribution Method", "Method", distMethod, "—");
+
+            // --- Tab 2: Geometry & Spacing ---
+            _dgvScGeom.Rows.Clear();
+            SingleColumnResultsUiHelper.AddGridSection(_dgvScGeom, "Anchor Bolt Geometry & Circular Layout");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvScGeom, "Bolt Cross-Sectional Area", "Ab", $"{area:F4}", "in²");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvScGeom, "Bolt Hole Area", "Ah", $"{holeArea:F4}", "in²");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvScGeom, "Bolt Angular Spacing", "Δθ", $"{angularSpacing:F4}", "deg");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvScGeom, "Arc Spacing Along Bolt Circle", "s_arc", $"{(arcSpacing * 12.0):F2}", "in");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvScGeom, "Chord Spacing Between Bolts", "s_chord", $"{(chordSpacing * 12.0):F2}", "in");
+            if (boltsPerSegment.HasValue)
+            {
+                SingleColumnResultsUiHelper.AddGridRow(_dgvScGeom, "Bolts per Segment", "Nb / Ns", $"{boltsPerSegment.Value:F4}",
+                    boltsPerSegmentIsInteger ? "bolts/seg" : "NON-INTEGER",
+                    boltsPerSegmentIsInteger ? SingleColumnResultsUiHelper.StatusTone.Normal : SingleColumnResultsUiHelper.StatusTone.Warn);
+            }
+            if (clearEdgeDistance.HasValue && edgeSafe.HasValue)
+            {
+                SingleColumnResultsUiHelper.AddGridRow(_dgvScGeom, "Clear Edge Distance", "e_clear", $"{clearEdgeDistance.Value:F4}",
+                    edgeSafe.Value ? "in — PASS" : "in — FAIL",
+                    edgeSafe.Value ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+            }
+            SingleColumnResultsUiHelper.AddGridRow(_dgvScGeom, "Base Plate Thickness (Reference)", "tbp", $"{anchorBolt.Tbp:F4}", "in");
+
+            // --- Tab 3: Strength & Breakout ---
+            _dgvScStrength.Rows.Clear();
+            SingleColumnResultsUiHelper.AddGridSection(_dgvScStrength, "Factored Bolt Demands");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvScStrength, "Overturning Moment", "Mu", $"{(anchorBolt.Mu ?? 0):F4}", "kip-ft");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvScStrength, "Total Uplift Tension", "Tu", $"{totalTensionTu:F4}", "kip");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvScStrength, "Tension Distribution Method", "Method", distMethod, "—");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvScStrength, "Tension Demand per Bolt", "Tu,bolt", $"{tensionPerBolt:F4}", "kip");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvScStrength, "Shear Demand per Bolt", "Vu,bolt", $"{shearPerBolt:F4}", "kip");
+
+            SingleColumnResultsUiHelper.AddGridSection(_dgvScStrength, "Steel Capacities & Combined Interaction");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvScStrength, "Tensile Design Strength", "φTn",
+                tensileCapacity > 0 ? $"{tensileCapacity:F4}" : "—", "kip");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvScStrength, "Shear Design Strength", "φVn",
+                shearCapacity > 0 ? $"{shearCapacity:F4}" : "—", "kip");
+            if (hasCapacity)
+            {
+                SingleColumnResultsUiHelper.AddGridRow(_dgvScStrength, "Tension–Shear Interaction Ratio", "I", $"{interaction:F4}",
+                    interactionPass ? "PASS" : "FAIL",
+                    interactionPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+            }
+
+            SingleColumnResultsUiHelper.AddGridSection(_dgvScStrength, "Concrete Embedment & Breakout (ACI 318)");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvScStrength, "Concrete Compressive Strength", "f'c",
+                $"{(anchorBolt.FcPrime ?? 0):F1}", "psi");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvScStrength, "Effective Embedment Depth", "hef",
+                $"{(anchorBolt.Hef ?? 0):F2}", "in");
+            if (embedmentPass.HasValue)
+            {
+                SingleColumnResultsUiHelper.AddGridRow(_dgvScStrength, "Minimum Embedment Check (hef ≥ 8db)", "8 × db",
+                    $"{8.0 * anchorBolt.Db:F2} in min", embedmentPass.Value ? "PASS" : "FAIL",
+                    embedmentPass.Value ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+            }
+            if (designBreakoutCapacity.HasValue && breakoutUtilization.HasValue && breakoutPass.HasValue)
+            {
+                SingleColumnResultsUiHelper.AddGridRow(_dgvScStrength, "Design Concrete Breakout Capacity", "φNb",
+                    $"{designBreakoutCapacity.Value:F2}", "kip");
+                SingleColumnResultsUiHelper.AddGridRow(_dgvScStrength, "Concrete Breakout Utilization", "Tu,bolt / φNb",
+                    $"{breakoutUtilization.Value:F4}", breakoutPass.Value ? "PASS" : "FAIL",
+                    breakoutPass.Value ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+            }
+
+            // --- Tab 4: Complete Bolt Coordinates Table ---
+            _dgvScBolts.Rows.Clear();
+            for (int i = 1; i <= anchorBolt.Nb; i++)
+            {
+                double angle = eq.BoltAngle(anchorBolt.Ab, i, anchorBolt.Nb);
+                double x = eq.BoltXCoordinate(anchorBolt.Rb, angle);
+                double y = eq.BoltYCoordinate(anchorBolt.Rb, angle);
+                _dgvScBolts.Rows.Add($"Bolt {i}", $"{angle:F2}°", $"{x:F3}", $"{y:F3}", GetBoltLocationDescription(angle));
+            }
+
+            ClearAllScSelections();
         }
 
         private void PopulateBoltDropdown(AnchorBoltEntity anchorBolt)
@@ -424,52 +706,118 @@ namespace WaterTankTool_WFA.Foundation_Properties
             double edgeDistance = (anchorBolt.E.HasValue && anchorBolt.E.Value > 0) ? anchorBolt.E.Value : eq.EdgeDistance(pedestalSize, boltSpacing);
             double minEdgeDistance = eq.MinimumEdgeDistance(db);
 
-            // Populate textboxes
+            // Status Check (exact same pass/fail criteria)
             double pu = anchorBolt.Pu ?? 0;
-            textBoxTbp.Text = vu.ToString("F4");
-            textBoxMu.Text = mu.ToString("F4");
-            textBoxFcPrime.Text = pu.ToString("F4");
-            textBoxHef.Text = shearPerBolt.ToString("F3");
-            textBoxDistMethod.Text = totalColumns.ToString();
-            textBox1.Text = tensionLegs.ToString();
-            textBox2.Text = legRadius.ToString("F2");
-            textBox3.Text = tensionPerLeg.ToString("F2");
-            textBox6.Text = tensionPerBolt.ToString("F2");
-            textBox7.Text = requiredArea.ToString("F2");
-            textBox8.Text = tensionCapacity.ToString("F2");
-            textBox9.Text = shearCapacity.ToString("F2");
-            textBox18.Text = breakoutCapacity.ToString("F2");
-            textBox10.Text = pulloutCapacity.ToString("F2");
-            textBox11.Text = pryoutCapacity.ToString("F2");
-            textBox12.Text = interaction.ToString("F4");
-            textBox13.Text = edgeDistance.ToString("F2");
-            textBox14.Text = minEdgeDistance.ToString("F2");
-            
-            // Status Check 
             bool tensionPass = tensionCapacity > tensionPerBolt;
-            textBox8.BackColor = tensionPass ? Color.LightGreen : Color.LightCoral;
-            
             bool shearPass = shearCapacity > shearPerBolt;
-            textBox9.BackColor = shearPass ? Color.LightGreen : Color.LightCoral;
-
             bool breakoutPass = breakoutCapacity > tensionPerBolt;
-            textBox18.BackColor = breakoutPass ? Color.LightGreen : Color.LightCoral;
-
             bool pulloutPass = pulloutCapacity > tensionPerBolt;
-            textBox10.BackColor = pulloutPass ? Color.LightGreen : Color.LightCoral;
-
             bool pryoutPass = pryoutCapacity > shearPerBolt;
-            textBox11.BackColor = pryoutPass ? Color.LightGreen : Color.LightCoral;
-
             bool interactionPass = interaction <= 1.0;
-            textBox12.BackColor = interactionPass ? Color.LightGreen : Color.LightCoral;
-            
             bool edgePass = edgeDistance >= minEdgeDistance;
-            textBox13.BackColor = edgePass ? Color.LightGreen : Color.LightCoral;
-            
-            labelStatus.Location = new Point(595, textBox12.Top + 3);
-            labelStatus.Text = interactionPass ? "PASS" : "FAIL";
-            labelStatus.ForeColor = interactionPass ? Color.Green : Color.Red;
+            bool allPass = tensionPass && shearPass && breakoutPass && pulloutPass && pryoutPass && interactionPass && edgePass;
+
+            // --- Populate Pinned Top Summary Banner ---
+            _lblMcStatusVal.Text = allPass ? "PASS — ALL CHECKS OK" : "CHECK REQUIRED";
+            _lblMcStatusSub.Text = $"{totalColumns} Legs ({tensionLegs} tension side) | {nb} Bolts/Leg";
+            SingleColumnResultsUiHelper.ApplyCardTone(_mcCardStatus, _lblMcStatusVal,
+                allPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+
+            _lblMcDemandsVal.Text = $"T = {tensionPerBolt:F2} k | V = {shearPerBolt:F3} k";
+            _lblMcDemandsSub.Text = $"Req. Steel Area = {requiredArea:F2} in² (Bolt Ø{db:0.###}\")";
+
+            _lblMcInterVal.Text = $"{interaction:F4} ({(interactionPass ? "PASS" : "FAIL")})";
+            _lblMcInterSub.Text = "Combined Tension–Shear (Limit ≤ 1.0)";
+            SingleColumnResultsUiHelper.ApplyCardTone(_mcCardInter, _lblMcInterVal,
+                interactionPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+
+            _lblMcEdgeVal.Text = $"{edgeDistance:F2}\" vs {minEdgeDistance:F2}\" ({(edgePass ? "PASS" : "FAIL")})";
+            _lblMcEdgeSub.Text = "Provided vs Required Min. Edge";
+            SingleColumnResultsUiHelper.ApplyCardTone(_mcCardEdge, _lblMcEdgeVal,
+                edgePass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+
+            // --- Tab 1: Summary & Governing Checks ---
+            _dgvMcSummary.Rows.Clear();
+            SingleColumnResultsUiHelper.AddGridSection(_dgvMcSummary, "Governing Anchor Bolt Design Checks");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcSummary, "Steel Tension Capacity", "φTn > Tu,bolt",
+                $"{tensionCapacity:F2} vs {tensionPerBolt:F2} kip", tensionPass ? "PASS" : "FAIL",
+                tensionPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcSummary, "Steel Shear Capacity", "φVn > Vu,bolt",
+                $"{shearCapacity:F2} vs {shearPerBolt:F3} kip", shearPass ? "PASS" : "FAIL",
+                shearPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcSummary, "Concrete Breakout Capacity", "φNb > Tu,bolt",
+                $"{breakoutCapacity:F2} vs {tensionPerBolt:F2} kip", breakoutPass ? "PASS" : "FAIL",
+                breakoutPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcSummary, "Concrete Pullout Capacity", "φNp > Tu,bolt",
+                $"{pulloutCapacity:F2} vs {tensionPerBolt:F2} kip", pulloutPass ? "PASS" : "FAIL",
+                pulloutPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcSummary, "Concrete Pryout Capacity", "φVcp > Vu,bolt",
+                $"{pryoutCapacity:F2} vs {shearPerBolt:F3} kip", pryoutPass ? "PASS" : "FAIL",
+                pryoutPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcSummary, "Combined Tension–Shear Interaction", "I ≤ 1.0",
+                $"Ratio = {interaction:F4}", interactionPass ? "PASS" : "FAIL",
+                interactionPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcSummary, "Minimum Edge Distance", "e ≥ e_min",
+                $"{edgeDistance:F2} in vs {minEdgeDistance:F2} in", edgePass ? "PASS" : "FAIL",
+                edgePass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+
+            SingleColumnResultsUiHelper.AddGridSection(_dgvMcSummary, "Governing Loads & Leg Summary");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcSummary, "Number of Legs (Columns)", "N_legs", $"{totalColumns}", "legs");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcSummary, "Tension Side Legs", "N_tens", $"{tensionLegs}", "legs");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcSummary, "Leg Circle Radius", "R_leg", $"{legRadius:F2}", "in");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcSummary, "Factored Axial Load", "Pu", $"{pu:F4}", "kip");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcSummary, "Factored Overturning Moment", "Mu", $"{mu:F4}", "kip-ft");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcSummary, "Factored Base Shear", "Vu", $"{vu:F4}", "kip");
+
+            // --- Tab 2: Loads & Steel Capacities ---
+            _dgvMcLoadsSteel.Rows.Clear();
+            SingleColumnResultsUiHelper.AddGridSection(_dgvMcLoadsSteel, "Applied Loads & Per-Bolt Demands");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcLoadsSteel, "Number of Legs (Columns)", "N_legs", $"{totalColumns}", "legs");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcLoadsSteel, "Tension Side Legs", "N_tens", $"{tensionLegs}", "legs");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcLoadsSteel, "Leg Radius", "R_leg", $"{legRadius:F2}", "in");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcLoadsSteel, "Axial Load", "Pu", $"{pu:F4}", "kip");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcLoadsSteel, "Overturning Moment", "Mu", $"{mu:F4}", "kip-ft");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcLoadsSteel, "Total Shear", "Vu", $"{vu:F4}", "kip");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcLoadsSteel, "Tension Force per Leg", "T_leg", $"{tensionPerLeg:F2}", "kip");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcLoadsSteel, "Tension Demand per Bolt", "Tu,bolt", $"{tensionPerBolt:F2}", "kip");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcLoadsSteel, "Shear Demand per Bolt", "Vu,bolt", $"{shearPerBolt:F3}", "kip");
+
+            SingleColumnResultsUiHelper.AddGridSection(_dgvMcLoadsSteel, "Steel Capacities & Interaction");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcLoadsSteel, "Required Steel Area per Bolt", "As,req", $"{requiredArea:F2}", "in²");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcLoadsSteel, "Provided Bolt Area", "Ab", $"{boltArea:F3}", "in²");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcLoadsSteel, "Steel Tension Capacity", "φTn", $"{tensionCapacity:F2}",
+                tensionPass ? "kip — PASS" : "kip — FAIL",
+                tensionPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcLoadsSteel, "Steel Shear Capacity", "φVn", $"{shearCapacity:F2}",
+                shearPass ? "kip — PASS" : "kip — FAIL",
+                shearPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcLoadsSteel, "Combined Interaction Ratio", "I", $"{interaction:F4}",
+                interactionPass ? "PASS" : "FAIL",
+                interactionPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+
+            // --- Tab 3: Concrete & Edge Distance ---
+            _dgvMcConcrete.Rows.Clear();
+            SingleColumnResultsUiHelper.AddGridSection(_dgvMcConcrete, "Concrete Anchorage Capacities");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcConcrete, "Effective Embedment Depth", "hef", $"{hef:F2}", "in");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcConcrete, "Concrete Compressive Strength", "f'c", $"{fcPrime:F1}", "psi");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcConcrete, "Concrete Breakout Capacity", "φNb", $"{breakoutCapacity:F2}",
+                breakoutPass ? "kip — PASS" : "kip — FAIL",
+                breakoutPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcConcrete, "Concrete Pullout Capacity", "φNp", $"{pulloutCapacity:F2}",
+                pulloutPass ? "kip — PASS" : "kip — FAIL",
+                pulloutPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcConcrete, "Concrete Pryout Capacity", "φVcp", $"{pryoutCapacity:F2}",
+                pryoutPass ? "kip — PASS" : "kip — FAIL",
+                pryoutPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+
+            SingleColumnResultsUiHelper.AddGridSection(_dgvMcConcrete, "Pedestal Edge Distance Check");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcConcrete, "Provided Edge Distance", "e", $"{edgeDistance:F2}", "in");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcConcrete, "Required Minimum Edge Distance", "e_min", $"{minEdgeDistance:F2}", "in");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcConcrete, "Edge Distance Verification", "e ≥ e_min",
+                $"{edgeDistance:F2} vs {minEdgeDistance:F2} in", edgePass ? "PASS" : "FAIL",
+                edgePass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+
+            ClearAllMcSelections();
         }
 
         private string BuildBoltAnglesText(FoundationEquations.AnchorBoltEquations eq, AnchorBoltEntity anchorBolt)

@@ -15,6 +15,11 @@ namespace WaterTankTool_WFA.Foundation_Design
         public FoundationLoad()
         {
             InitializeComponent();
+            ModernInputFormTheme.Attach(
+                this,
+                "Foundation Applied Loads",
+                "Review and configure governing factored foundation reactions",
+                InputFormCategory.Foundation);
         }
     }
 }

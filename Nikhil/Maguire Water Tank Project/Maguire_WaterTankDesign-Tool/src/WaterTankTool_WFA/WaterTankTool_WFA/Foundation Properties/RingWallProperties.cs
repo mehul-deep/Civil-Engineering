@@ -20,6 +20,15 @@ namespace WaterTankTool_WFA.Foundation_Properties
             _eq = new FoundationEquations.RingWallEquations();
             this.Load += RingWallProperties_Load;
             MakeOutputTextBoxesReadOnly();
+            ModernInputFormTheme.Attach(
+                this,
+                AppState.CurrentTankType == TankType.MultiColumn
+                    ? "Multi-Leg Concrete Pedestal Results"
+                    : "Single-Leg Annular Ring-Wall Results",
+                AppState.CurrentTankType == TankType.MultiColumn
+                    ? "ACI 318-19 pedestal axial, uplift, P-M & development checks"
+                    : "API 650 Annex B & ACI 318-19 ring-wall P-M, local flexure & reinforcement checks",
+                InputFormCategory.Results);
         }
 
         private void RingWallProperties_Load(object? sender, EventArgs e)
@@ -36,200 +45,445 @@ namespace WaterTankTool_WFA.Foundation_Properties
             }
         }
 
+        // Multi-Column Tabbed UI Controls (UI presentation only — zero calculation changes)
+        private Panel _mcCardStatus = null!, _mcCardAxial = null!, _mcCardUplift = null!, _mcCardDev = null!;
+        private Label _lblMcStatusVal = null!, _lblMcStatusSub = null!;
+        private Label _lblMcAxialVal = null!, _lblMcAxialSub = null!;
+        private Label _lblMcUpliftVal = null!, _lblMcUpliftSub = null!;
+        private Label _lblMcDevVal = null!, _lblMcDevSub = null!;
+        private TabControl _mcTabControl = null!;
+        private DataGridView _dgvMcSummary = null!, _dgvMcGeomLoads = null!, _dgvMcAxialUplift = null!, _dgvMcPmDev = null!;
+
         private void SetupMultiColumnUI()
         {
-            this.Text = "Multi-Leg Pedestal Design Results";
-            this.Size = new Size(880, 560);
+            this.Text = "Multi-Leg Pedestal Properties";
+            this.Size = new Size(1040, 640);
+            this.MinimumSize = new Size(940, 550);
+            this.FormBorderStyle = FormBorderStyle.Sizable;
+            this.MaximizeBox = true;
+            this.CenterToScreen();
+            this.BackColor = Color.White;
+            this.Font = new Font("Segoe UI", 9F, FontStyle.Regular);
             tabControl1.Visible = false;
 
-            Panel pnl = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
-            this.Controls.Add(pnl);
+            var banner = SingleColumnResultsUiHelper.CreateSummaryBanner(
+                "OVERALL STATUS", "AXIAL & BEARING D/C", "UPLIFT & P-M D/C", "DEV. LENGTH D/C");
+            _mcCardStatus = banner.card1; _lblMcStatusVal = banner.val1; _lblMcStatusSub = banner.sub1;
+            _mcCardAxial = banner.card2; _lblMcAxialVal = banner.val2; _lblMcAxialSub = banner.sub2;
+            _mcCardUplift = banner.card3; _lblMcUpliftVal = banner.val3; _lblMcUpliftSub = banner.sub3;
+            _mcCardDev = banner.card4; _lblMcDevVal = banner.val4; _lblMcDevSub = banner.sub4;
 
-            int yLeft = 14;
-            int yRight = 14;
-            int col1 = 15;
-            int col2 = 445;
+            Panel pnlTabHost = new Panel
+            {
+                Dock = DockStyle.Fill,
+                Padding = new Padding(10, 8, 10, 10),
+                BackColor = Color.White
+            };
 
-            _txtNumLegs = AddResultRow(pnl, "Number of Legs:", "", ref yLeft, false, col1);
-            _txtPedClass = AddResultRow(pnl, "Pedestal Class (lu/b_min):", "", ref yLeft, false, col1);
-            _txtSlender = AddResultRow(pnl, "Slenderness (klu/r):", "", ref yLeft, false, col1);
-            _txtPuTotal = AddResultRow(pnl, "Axial Pu (kip):", "", ref yLeft, false, col1);
-            _txtPgravity = AddResultRow(pnl, "Gravity Axial Load/Leg (kip):", "", ref yLeft, false, col1);
-            _txtMuTotal = AddResultRow(pnl, "Moment Mu (k-ft):", "", ref yLeft, false, col1);
-            _txtTleg = AddResultRow(pnl, "Overturning Tension/Leg (kip):", "", ref yLeft, false, col1);
-            _txtPcompTotal = AddResultRow(pnl, "Max Compression Load (kip):", "", ref yLeft, false, col1);
-            _txtBearingCap = AddResultRow(pnl, "Bearing Capacity φPn (kip):", "", ref yLeft, false, col1);
-            _txtBearingDC = AddResultRow(pnl, "Bearing D/C Ratio:", "", ref yLeft, false, col1);
-            _txtAsMin = AddResultRow(pnl, "Min Reinforcement As,min (in2):", "", ref yLeft, false, col1);
-            _txtAsProv = AddResultRow(pnl, "Provided As (in2):", "", ref yLeft, false, col1);
-            _txtPhiPn = AddResultRow(pnl, "Axial Compression φPn (kip):", "", ref yLeft, false, col1);
-            _txtAxialDC = AddResultRow(pnl, "Axial D/C Ratio:", "", ref yLeft, false, col1);
+            _mcTabControl = SingleColumnResultsUiHelper.CreateTabControl();
 
-            _txtPhiUsed = AddResultRow(pnl, "Transverse Reinf. Factor φ:", "", ref yRight, false, col2);
-            _txtUpliftCap = AddResultRow(pnl, "Tensile Capacity φTn (kip):", "", ref yRight, false, col2);
-            _txtUpliftDC = AddResultRow(pnl, "Uplift D/C Ratio:", "", ref yRight, false, col2);
-            _txtPM_CbAb = AddResultRow(pnl, "Balanced cb / ab (in):", "", ref yRight, false, col2);
-            _txtPM_Asb = AddResultRow(pnl, "Balanced Steel Asb (in2):", "", ref yRight, false, col2);
-            _txtPM_Mnb = AddResultRow(pnl, "Balanced Moment Mnb (kip-ft):", "", ref yRight, false, col2);
-            _txtPM_PhiMn = AddResultRow(pnl, "Design Moment φMnb (kip-ft):", "", ref yRight, false, col2);
-            _txtPM_Mu = AddResultRow(pnl, "Pedestal Moment Mu,ped (k-ft):", "", ref yRight, false, col2);
-            _txtPM_DC = AddResultRow(pnl, "P-M D/C Ratio:", "", ref yRight, false, col2);
-            _txtVuTotal = AddResultRow(pnl, "Shear Vu (kip):", "", ref yRight, false, col2);
-            _txtShearPed = AddResultRow(pnl, "Shear Vu,ped (kip):", "", ref yRight, false, col2);
-            _txtTieSpacing = AddResultRow(pnl, "Tie Spacing s_max (in):", "", ref yRight, false, col2);
-            _txtFootingLd = AddResultRow(pnl, "Development Length ld (in):", "", ref yRight, false, col2);
-            _txtFootingLdProv = AddResultRow(pnl, "Provided Dev. Length (in):", "", ref yRight, false, col2);
-            _txtFootingDC = AddResultRow(pnl, "Development D/C Ratio:", "", ref yRight, false, col2);
+            TabPage tabSummary = new TabPage("Summary & Checks") { BackColor = Color.White, Padding = new Padding(6) };
+            _dgvMcSummary = SingleColumnResultsUiHelper.CreateEngineeringGrid(
+                "Design Check / Item", "Criterion / Symbol", "Result (Demand vs Capacity)", "Status / Value", 34, 20, 28, 18);
+            tabSummary.Controls.Add(_dgvMcSummary);
+            _mcTabControl.TabPages.Add(tabSummary);
+
+            TabPage tabGeom = new TabPage("Geometry & Loads") { BackColor = Color.White, Padding = new Padding(6) };
+            _dgvMcGeomLoads = SingleColumnResultsUiHelper.CreateEngineeringGrid();
+            tabGeom.Controls.Add(_dgvMcGeomLoads);
+            _mcTabControl.TabPages.Add(tabGeom);
+
+            TabPage tabAxial = new TabPage("Axial, Bearing & Uplift") { BackColor = Color.White, Padding = new Padding(6) };
+            _dgvMcAxialUplift = SingleColumnResultsUiHelper.CreateEngineeringGrid();
+            tabAxial.Controls.Add(_dgvMcAxialUplift);
+            _mcTabControl.TabPages.Add(tabAxial);
+
+            TabPage tabPm = new TabPage("P-M, Shear & Development") { BackColor = Color.White, Padding = new Padding(6) };
+            _dgvMcPmDev = SingleColumnResultsUiHelper.CreateEngineeringGrid();
+            tabPm.Controls.Add(_dgvMcPmDev);
+            _mcTabControl.TabPages.Add(tabPm);
+
+            _mcTabControl.SelectedIndexChanged += (s, e) => ClearAllMcGridSelections();
+
+            pnlTabHost.Controls.Add(_mcTabControl);
+            this.Controls.Add(pnlTabHost);
+            this.Controls.Add(banner.banner);
         }
 
-        private TextBox _txtNumLegs = null!, _txtPedClass = null!, _txtSlender = null!, _txtPgravity = null!, _txtTleg = null!, _txtPcompTotal = null!;
-        private TextBox _txtPuTotal = null!, _txtMuTotal = null!, _txtVuTotal = null!, _txtPhiUsed = null!;
-        private TextBox _txtBearingCap = null!, _txtBearingDC = null!, _txtAsMin = null!, _txtAsProv = null!;
-        private TextBox _txtPhiPn = null!, _txtAxialDC = null!;
-        private TextBox _txtUpliftCap = null!, _txtUpliftDC = null!;
-        private TextBox _txtPM_CbAb = null!, _txtPM_Asb = null!, _txtPM_Mnb = null!, _txtPM_Mu = null!, _txtPM_PhiMn = null!, _txtPM_DC = null!;
-        private TextBox _txtShearPed = null!, _txtTieSpacing = null!;
-        private TextBox _txtFootingLd = null!, _txtFootingLdProv = null!, _txtFootingDC = null!;
+        private void ClearAllMcGridSelections()
+        {
+            _dgvMcSummary?.ClearSelection();
+            _dgvMcGeomLoads?.ClearSelection();
+            _dgvMcAxialUplift?.ClearSelection();
+            _dgvMcPmDev?.ClearSelection();
+        }
 
-        // Single-Column Results Controls (Final Updated Ring Wall.pdf — API 650 Annex B + ACI 318-19)
-        private TextBox _scDiams = null!, _scRadii = null!, _scWallGeom = null!, _scVolWt = null!;
-        private TextBox _scEccKern = null!, _scIxSx = null!, _scStressFaFb = null!, _scStressMaxMin = null!;
-        private TextBox _scSoilPress = null!, _scSoilForce = null!, _scHoopTension = null!, _scHoopLoadSteel = null!, _scHoopApiMin = null!, _scHoopPrelim = null!;
+        // Single-Column Results Controls (Option 1 + Option 2: Pinned Summary Header + Tabbed 4-Column Engineering Tables)
+        private enum ScStatusTone { Normal, Pass, Fail, Warn }
 
-        private TextBox _scVertMomentSvc = null!, _scVertMomentFact = null!, _scVertReqSteel = null!, _scVertApiMin = null!;
-        private TextBox _scVertFlexCap = null!, _scVertFlexCD = null!, _scVertShear = null!;
-        private TextBox _scAnnPuC = null!, _scAnnConc = null!, _scAnnSteel = null!, _scAnnCapDcr = null!, _scAnnNoSw = null!;
-        private TextBox _scDetailVert = null!, _scDetailHoop = null!, _scDevLengths = null!, _scLapSplices = null!;
+        private Panel _scCardStatus = null!, _scCardVert = null!, _scCardHoop = null!, _scCardPm = null!;
+        private Label _lblScStatusVal = null!, _lblScStatusSub = null!;
+        private Label _lblScVertVal = null!, _lblScVertSub = null!;
+        private Label _lblScHoopVal = null!, _lblScHoopSub = null!;
+        private Label _lblScPmVal = null!, _lblScPmSub = null!;
 
+        private TabControl _scTabControl = null!;
+        private DataGridView _dgvScSummary = null!;
+        private DataGridView _dgvScGeomStress = null!;
+        private DataGridView _dgvScSoilHoop = null!;
+        private DataGridView _dgvScVertFlexShear = null!;
+        private DataGridView _dgvScPmValues = null!;
         private DataGridView _dgvStep5PM = null!;
-        private TextBox _scPmSummary = null!;
+        private DataGridView _dgvScDetailing = null!;
 
         private void SetupSingleColumnUI()
         {
             this.Text = "Ring Wall Properties";
-            this.Size = new Size(1410, 615);
+            this.Size = new Size(1060, 650);
+            this.MinimumSize = new Size(960, 560);
+            this.FormBorderStyle = FormBorderStyle.Sizable;
+            this.MaximizeBox = true;
             this.CenterToScreen();
+            this.BackColor = Color.White;
+            this.Font = new Font("Segoe UI", 9F, FontStyle.Regular);
             tabControl1.Visible = false;
 
-            Panel pnl = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
-            this.Controls.Add(pnl);
-
-            int yL = 12;
-            int yM = 12;
-            int col1 = 12;
-            int col2 = 482;
-            int col3 = 956;
-
-            // Column 1: Geometry, Annular Elastic Stresses & Lateral Soil / Hoop Tension
-            _scDiams = AddScResultRow(pnl, "Diameters D_CL / Do / Di (ft):", ref yL, col1);
-            _scRadii = AddScResultRow(pnl, "Radii Rm / Ro / Ri (ft):", ref yL, col1);
-            _scWallGeom = AddScResultRow(pnl, "Wall tw / Hw / Gross Area Ag:", ref yL, col1);
-            _scVolWt = AddScResultRow(pnl, "Volume Vw / Self-Wt Ww / 1.2Ww:", ref yL, col1);
-            _scEccKern = AddScResultRow(pnl, "Eccentricity e vs Kern Radius k:", ref yL, col1);
-            _scIxSx = AddScResultRow(pnl, "Annular Ix / Section Mod. Sx:", ref yL, col1);
-            _scStressFaFb = AddScResultRow(pnl, "Elastic Stress fa / fb (ksf):", ref yL, col1);
-            _scStressMaxMin = AddScResultRow(pnl, "Max / Min Stress fmax / fmin:", ref yL, col1);
-            _scSoilPress = AddScResultRow(pnl, "Soil Pressure σv / ph (Ka):", ref yL, col1);
-            _scSoilForce = AddScResultRow(pnl, "Lateral Force Fh / Resultant y:", ref yL, col1);
-            _scHoopTension = AddScResultRow(pnl, "Hoop Tension Th (kip/ft):", ref yL, col1);
-            _scHoopLoadSteel = AddScResultRow(pnl, "Hoop Steel Load As,h:", ref yL, col1);
-            _scHoopApiMin = AddScResultRow(pnl, "API Min Hoop As,h,min / Gov:", ref yL, col1);
-            _scHoopPrelim = AddScResultRow(pnl, "Prelim. Hoop sth / Min Rings:", ref yL, col1);
-
-            // Column 2: Vertical Flexure/Shear, Full Annular P-M & ACI Detailing / Development / Splices
-            _scVertMomentSvc = AddScResultRow(pnl, "Cantilever Moment M (Service):", ref yM, col2);
-            _scVertMomentFact = AddScResultRow(pnl, "Factored Moment Mu (1.6H):", ref yM, col2);
-            _scVertReqSteel = AddScResultRow(pnl, "Depth d / Flexural As,req:", ref yM, col2);
-            _scVertApiMin = AddScResultRow(pnl, "API Min Vert As,v,min / ρg:", ref yM, col2);
-            _scVertFlexCap = AddScResultRow(pnl, "Local Flexure a / Mn / φMn:", ref yM, col2);
-            _scVertFlexCD = AddScResultRow(pnl, "Local Flexure C/D (φMn / Mu):", ref yM, col2);
-            _scVertShear = AddScResultRow(pnl, "Local Shear Vu vs Vc / φVc:", ref yM, col2);
-            _scAnnPuC = AddScResultRow(pnl, "Annular Pu,tot / Solved c / a:", ref yM, col2);
-            _scAnnConc = AddScResultRow(pnl, "Comp. Block Ac / Cc / yc / Mc:", ref yM, col2);
-            _scAnnSteel = AddScResultRow(pnl, "Steel ΣFsi / Ms / Strain εt:", ref yM, col2);
-            _scAnnCapDcr = AddScResultRow(pnl, "Annular Pn / Mn / φMn / DCR:", ref yM, col2);
-            _scAnnNoSw = AddScResultRow(pnl, "Excl. SW c / φMn / DCR:", ref yM, col2);
-            _scDetailVert = AddScResultRow(pnl, "Vert Detailing (Outer / Inner):", ref yM, col2);
-            _scDetailHoop = AddScResultRow(pnl, "Hoop Detailing (Rings / Prov):", ref yM, col2);
-            _scDevLengths = AddScResultRow(pnl, "Dev. Length ld,v / ld,h / Footing:", ref yM, col2);
-            _scLapSplices = AddScResultRow(pnl, "Class B Lap Splice (V / H):", ref yM, col2);
-
-            // Column 3: Full Annular ACI 318-19 P-M Interaction Table & Governing Summary
-            GroupBox grpPM = new GroupBox
+            // --- Pinned Top Summary Banner ---
+            Panel pnlBanner = new Panel
             {
-                Text = "Full Annular ACI 318-19 P-M Interaction Table",
-                Location = new Point(col3, 10),
-                Size = new Size(422, 540)
+                Dock = DockStyle.Top,
+                Height = 76,
+                BackColor = Color.FromArgb(242, 246, 252),
+                Padding = new Padding(12, 10, 12, 10)
             };
-            pnl.Controls.Add(grpPM);
+            pnlBanner.Paint += (s, e) =>
+            {
+                using Pen pen = new Pen(Color.FromArgb(208, 218, 232), 1);
+                e.Graphics.DrawLine(pen, 0, pnlBanner.Height - 1, pnlBanner.Width, pnlBanner.Height - 1);
+            };
+
+            TableLayoutPanel tblCards = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 4,
+                RowCount = 1,
+                BackColor = Color.Transparent
+            };
+            tblCards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 27F));
+            tblCards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24F));
+            tblCards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24F));
+            tblCards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
+            tblCards.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+            (_scCardStatus, _lblScStatusVal, _lblScStatusSub) = CreateSummaryCard("OVERALL STATUS");
+            (_scCardVert, _lblScVertVal, _lblScVertSub) = CreateSummaryCard("VERTICAL REBAR");
+            (_scCardHoop, _lblScHoopVal, _lblScHoopSub) = CreateSummaryCard("HOOP RINGS");
+            (_scCardPm, _lblScPmVal, _lblScPmSub) = CreateSummaryCard("ANNULAR P-M DCR");
+
+            tblCards.Controls.Add(_scCardStatus, 0, 0);
+            tblCards.Controls.Add(_scCardVert, 1, 0);
+            tblCards.Controls.Add(_scCardHoop, 2, 0);
+            tblCards.Controls.Add(_scCardPm, 3, 0);
+            pnlBanner.Controls.Add(tblCards);
+
+            // --- Tabbed Engineering Steps ---
+            Panel pnlTabHost = new Panel
+            {
+                Dock = DockStyle.Fill,
+                Padding = new Padding(10, 8, 10, 10),
+                BackColor = Color.White
+            };
+
+            _scTabControl = new TabControl
+            {
+                Dock = DockStyle.Fill,
+                Font = new Font("Segoe UI", 9F, FontStyle.Regular),
+                Padding = new Point(12, 5)
+            };
+
+            // Tab 1: Summary & Governing Checks
+            TabPage tabSummary = new TabPage("Summary & Checks") { BackColor = Color.White, Padding = new Padding(6) };
+            _dgvScSummary = CreateEngineeringGrid("Design Check / Item", "Criterion / Basis", "Result (Demand vs Capacity)", "Status / Value", 30, 22, 30, 18);
+            tabSummary.Controls.Add(_dgvScSummary);
+            _scTabControl.TabPages.Add(tabSummary);
+
+            // Tab 2: Geometry & Elastic Stresses
+            TabPage tabGeom = new TabPage("Geometry & Stresses") { BackColor = Color.White, Padding = new Padding(6) };
+            _dgvScGeomStress = CreateEngineeringGrid("Parameter", "Symbol", "Value", "Unit / Status", 44, 18, 20, 18);
+            tabGeom.Controls.Add(_dgvScGeomStress);
+            _scTabControl.TabPages.Add(tabGeom);
+
+            // Tab 3: Soil Pressure & Hoop Design
+            TabPage tabSoil = new TabPage("Soil & Hoop") { BackColor = Color.White, Padding = new Padding(6) };
+            _dgvScSoilHoop = CreateEngineeringGrid("Parameter", "Symbol", "Value", "Unit / Status", 44, 18, 20, 18);
+            tabSoil.Controls.Add(_dgvScSoilHoop);
+            _scTabControl.TabPages.Add(tabSoil);
+
+            // Tab 4: Vertical Flexure & Shear
+            TabPage tabVert = new TabPage("Vert. Flexure & Shear") { BackColor = Color.White, Padding = new Padding(6) };
+            _dgvScVertFlexShear = CreateEngineeringGrid("Parameter", "Symbol", "Value", "Unit / Status", 44, 18, 20, 18);
+            tabVert.Controls.Add(_dgvScVertFlexShear);
+            _scTabControl.TabPages.Add(tabVert);
+
+            // Tab 5: Annular P-M Interaction (Left: Solved Values Table | Right: Full P-M Curve Table)
+            TabPage tabPm = new TabPage("Annular P-M") { BackColor = Color.White, Padding = new Padding(6) };
+            TableLayoutPanel tblPm = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 1,
+                BackColor = Color.White
+            };
+            tblPm.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 54F));
+            tblPm.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 46F));
+            tblPm.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+            _dgvScPmValues = CreateEngineeringGrid("Parameter", "Symbol", "Value", "Unit / Status", 44, 18, 20, 18);
+            _dgvScPmValues.Margin = new Padding(0, 0, 8, 0);
+            tblPm.Controls.Add(_dgvScPmValues, 0, 0);
+
+            Panel pnlPmCurve = new Panel { Dock = DockStyle.Fill, Margin = new Padding(4, 0, 0, 0), BackColor = Color.White };
+            Label lblPmCurveTitle = new Label
+            {
+                Text = "ACI 318-19 Full 360° Annular P-M Interaction Table",
+                Dock = DockStyle.Top,
+                Height = 26,
+                Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+                ForeColor = Color.FromArgb(25, 55, 109),
+                BackColor = Color.FromArgb(226, 235, 248),
+                TextAlign = ContentAlignment.MiddleLeft,
+                Padding = new Padding(8, 0, 0, 0)
+            };
+            Label lblPmCurveNote = new Label
+            {
+                Text = "* Highlighted row indicates the solved neutral axis depth c matching factored axial load Pu,total.",
+                Dock = DockStyle.Bottom,
+                Height = 24,
+                Font = new Font("Segoe UI", 8.25F, FontStyle.Italic),
+                ForeColor = Color.DimGray,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Padding = new Padding(4, 0, 0, 0)
+            };
 
             _dgvStep5PM = new DataGridView
             {
-                Location = new Point(10, 24),
-                Size = new Size(402, 290),
+                Dock = DockStyle.Fill,
                 ReadOnly = true,
                 AllowUserToAddRows = false,
                 AllowUserToDeleteRows = false,
                 AllowUserToResizeRows = false,
                 RowHeadersVisible = false,
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                MultiSelect = false,
                 BackgroundColor = Color.White,
-                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
+                BorderStyle = BorderStyle.FixedSingle,
+                GridColor = Color.FromArgb(226, 232, 240),
+                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+                ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
+                ColumnHeadersHeight = 30,
+                RowTemplate = { Height = 26 },
+                EnableHeadersVisualStyles = false,
+                Font = new Font("Segoe UI", 8.75F, FontStyle.Regular)
             };
-            _dgvStep5PM.Columns.Add("colC", "NA Depth c (in)");
+            _dgvStep5PM.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 8.75F, FontStyle.Bold);
+            _dgvStep5PM.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(236, 241, 248);
+            _dgvStep5PM.ColumnHeadersDefaultCellStyle.ForeColor = Color.FromArgb(30, 41, 59);
+            _dgvStep5PM.DefaultCellStyle.SelectionBackColor = Color.FromArgb(219, 234, 254);
+            _dgvStep5PM.DefaultCellStyle.SelectionForeColor = Color.Black;
+            _dgvStep5PM.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 253);
+
+            _dgvStep5PM.Columns.Add("colC", "NA Depth c");
             _dgvStep5PM.Columns.Add("colPhiPn", "φPn (kip)");
             _dgvStep5PM.Columns.Add("colPhiMn", "φMn (kip-ft)");
             _dgvStep5PM.Columns.Add("colEpsT", "εt");
             _dgvStep5PM.Columns.Add("colPhi", "φ");
-            _dgvStep5PM.Columns[0].FillWeight = 24;
-            _dgvStep5PM.Columns[1].FillWeight = 23;
+            _dgvStep5PM.Columns[0].FillWeight = 23;
+            _dgvStep5PM.Columns[1].FillWeight = 22;
             _dgvStep5PM.Columns[2].FillWeight = 27;
-            _dgvStep5PM.Columns[3].FillWeight = 16;
-            _dgvStep5PM.Columns[4].FillWeight = 10;
+            _dgvStep5PM.Columns[3].FillWeight = 17;
+            _dgvStep5PM.Columns[4].FillWeight = 11;
             foreach (DataGridViewColumn col in _dgvStep5PM.Columns)
             {
                 col.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
                 col.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
                 col.SortMode = DataGridViewColumnSortMode.NotSortable;
             }
-            grpPM.Controls.Add(_dgvStep5PM);
 
-            Label lblPmSum = new Label
-            {
-                Text = "Governing Annular P-M & Reinforcement Detailing Summary:",
-                Location = new Point(10, 324),
-                AutoSize = true,
-                Font = new Font(this.Font, FontStyle.Bold)
-            };
-            grpPM.Controls.Add(lblPmSum);
+            pnlPmCurve.Controls.Add(_dgvStep5PM);
+            pnlPmCurve.Controls.Add(lblPmCurveTitle);
+            pnlPmCurve.Controls.Add(lblPmCurveNote);
+            tblPm.Controls.Add(pnlPmCurve, 1, 0);
+            tabPm.Controls.Add(tblPm);
+            _scTabControl.TabPages.Add(tabPm);
 
-            _scPmSummary = new TextBox
-            {
-                Location = new Point(10, 346),
-                Size = new Size(402, 182),
-                Multiline = true,
-                ReadOnly = true,
-                BackColor = Color.LightGreen,
-                Font = new Font("Consolas", 8.5F, FontStyle.Regular)
-            };
-            grpPM.Controls.Add(_scPmSummary);
+            // Tab 6: Detailing, Development Lengths & Class B Lap Splices
+            TabPage tabDetail = new TabPage("Detailing & Splices") { BackColor = Color.White, Padding = new Padding(6) };
+            _dgvScDetailing = CreateEngineeringGrid("Parameter", "Symbol", "Value", "Unit / Status", 44, 18, 20, 18);
+            tabDetail.Controls.Add(_dgvScDetailing);
+            _scTabControl.TabPages.Add(tabDetail);
+
+            _scTabControl.SelectedIndexChanged += (s, e) => ClearAllScGridSelections();
+
+            pnlTabHost.Controls.Add(_scTabControl);
+
+            // Dock order matters in WinForms: Fill first, then Top
+            this.Controls.Add(pnlTabHost);
+            this.Controls.Add(pnlBanner);
         }
 
-        private TextBox AddScResultRow(Panel pnl, string labelText, ref int y, int xOffset)
+        private (Panel card, Label lblVal, Label lblSub) CreateSummaryCard(string title)
         {
-            Label lbl = new Label { Text = labelText, Location = new Point(xOffset, y + 3), AutoSize = true };
-            TextBox txt = new TextBox
+            Panel card = new Panel
             {
-                Location = new Point(xOffset + 196, y),
-                Size = new Size(262, 23),
-                ReadOnly = true,
-                BackColor = Color.White
+                Dock = DockStyle.Fill,
+                Margin = new Padding(4, 0, 4, 0),
+                BackColor = Color.White,
+                BorderStyle = BorderStyle.FixedSingle,
+                Padding = new Padding(8, 4, 8, 4)
             };
-            pnl.Controls.Add(lbl);
-            pnl.Controls.Add(txt);
-            txt.BringToFront();
-            y += 33;
-            return txt;
+
+            Label lblTitle = new Label
+            {
+                Text = title,
+                Dock = DockStyle.Top,
+                Height = 14,
+                Font = new Font("Segoe UI", 7.25F, FontStyle.Bold),
+                ForeColor = Color.FromArgb(80, 95, 120)
+            };
+            Label lblVal = new Label
+            {
+                Text = "—",
+                Dock = DockStyle.Top,
+                Height = 20,
+                Font = new Font("Segoe UI", 9.75F, FontStyle.Bold),
+                ForeColor = Color.FromArgb(20, 40, 80)
+            };
+            Label lblSub = new Label
+            {
+                Text = "",
+                Dock = DockStyle.Fill,
+                Font = new Font("Segoe UI", 7.75F, FontStyle.Regular),
+                ForeColor = Color.FromArgb(80, 90, 105)
+            };
+
+            card.Controls.Add(lblSub);
+            card.Controls.Add(lblVal);
+            card.Controls.Add(lblTitle);
+            return (card, lblVal, lblSub);
+        }
+
+        private DataGridView CreateEngineeringGrid(string col1, string col2, string col3, string col4, int w1, int w2, int w3, int w4)
+        {
+            DataGridView dgv = new DataGridView
+            {
+                Dock = DockStyle.Fill,
+                ReadOnly = true,
+                AllowUserToAddRows = false,
+                AllowUserToDeleteRows = false,
+                AllowUserToResizeRows = false,
+                RowHeadersVisible = false,
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                MultiSelect = false,
+                BackgroundColor = Color.White,
+                BorderStyle = BorderStyle.FixedSingle,
+                GridColor = Color.FromArgb(226, 232, 240),
+                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+                ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
+                ColumnHeadersHeight = 30,
+                RowTemplate = { Height = 26 },
+                EnableHeadersVisualStyles = false,
+                Font = new Font("Segoe UI", 9F, FontStyle.Regular)
+            };
+            dgv.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            dgv.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(236, 241, 248);
+            dgv.ColumnHeadersDefaultCellStyle.ForeColor = Color.FromArgb(30, 41, 59);
+            dgv.DefaultCellStyle.SelectionBackColor = Color.FromArgb(219, 234, 254);
+            dgv.DefaultCellStyle.SelectionForeColor = Color.Black;
+            dgv.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(249, 251, 254);
+
+            dgv.Columns.Add("c1", col1);
+            dgv.Columns.Add("c2", col2);
+            dgv.Columns.Add("c3", col3);
+            dgv.Columns.Add("c4", col4);
+
+            dgv.Columns[0].FillWeight = w1;
+            dgv.Columns[1].FillWeight = w2;
+            dgv.Columns[2].FillWeight = w3;
+            dgv.Columns[3].FillWeight = w4;
+
+            dgv.Columns[0].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
+            dgv.Columns[1].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            dgv.Columns[2].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            dgv.Columns[3].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+
+            dgv.Columns[0].HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleLeft;
+            dgv.Columns[1].HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            dgv.Columns[2].HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
+            dgv.Columns[3].HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
+
+            dgv.Columns[0].DefaultCellStyle.Padding = new Padding(6, 0, 4, 0);
+            dgv.Columns[2].DefaultCellStyle.Padding = new Padding(4, 0, 10, 0);
+
+            foreach (DataGridViewColumn col in dgv.Columns)
+            {
+                col.SortMode = DataGridViewColumnSortMode.NotSortable;
+            }
+
+            return dgv;
+        }
+
+        private void AddScGridSection(DataGridView dgv, string sectionTitle)
+        {
+            int idx = dgv.Rows.Add(sectionTitle, "", "", "");
+            var row = dgv.Rows[idx];
+            row.Height = 27;
+            row.DefaultCellStyle.BackColor = Color.FromArgb(224, 234, 248);
+            row.DefaultCellStyle.ForeColor = Color.FromArgb(20, 50, 100);
+            row.DefaultCellStyle.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            row.DefaultCellStyle.SelectionBackColor = Color.FromArgb(224, 234, 248);
+            row.DefaultCellStyle.SelectionForeColor = Color.FromArgb(20, 50, 100);
+        }
+
+        private void AddScGridRow(DataGridView dgv, string param, string symbol, string value, string unitOrStatus, ScStatusTone tone = ScStatusTone.Normal)
+        {
+            int idx = dgv.Rows.Add(param, symbol, value, unitOrStatus);
+            var row = dgv.Rows[idx];
+            row.Cells[1].Style.ForeColor = Color.FromArgb(71, 85, 105);
+            row.Cells[2].Style.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+
+            if (tone == ScStatusTone.Pass)
+            {
+                row.Cells[3].Style.BackColor = Color.FromArgb(212, 237, 218);
+                row.Cells[3].Style.ForeColor = Color.FromArgb(21, 87, 36);
+                row.Cells[3].Style.Font = new Font("Segoe UI", 8.75F, FontStyle.Bold);
+            }
+            else if (tone == ScStatusTone.Fail)
+            {
+                row.Cells[3].Style.BackColor = Color.FromArgb(248, 215, 218);
+                row.Cells[3].Style.ForeColor = Color.FromArgb(114, 28, 36);
+                row.Cells[3].Style.Font = new Font("Segoe UI", 8.75F, FontStyle.Bold);
+            }
+            else if (tone == ScStatusTone.Warn)
+            {
+                row.Cells[3].Style.BackColor = Color.FromArgb(255, 243, 205);
+                row.Cells[3].Style.ForeColor = Color.FromArgb(133, 100, 4);
+                row.Cells[3].Style.Font = new Font("Segoe UI", 8.75F, FontStyle.Bold);
+            }
+            else
+            {
+                row.Cells[3].Style.ForeColor = Color.FromArgb(71, 85, 105);
+            }
+        }
+
+        private void ClearAllScGridSelections()
+        {
+            _dgvScSummary?.ClearSelection();
+            _dgvScGeomStress?.ClearSelection();
+            _dgvScSoilHoop?.ClearSelection();
+            _dgvScVertFlexShear?.ClearSelection();
+            _dgvScPmValues?.ClearSelection();
+            _dgvStep5PM?.ClearSelection();
+            _dgvScDetailing?.ClearSelection();
         }
 
         private void DisplaySingleColumnCalculatedData()
@@ -422,49 +676,180 @@ namespace WaterTankTool_WFA.Foundation_Properties
             double lspHoopCalc = _eq.ClassBLapSpliceIn(ldHoopIn);
             double lspHoopAdopt = _eq.AdoptedLapSpliceIn(lspHoopCalc);
 
-            // --- Populate Column 1 ---
-            _scDiams.Text = $"{dcl:F2} / {doFt:F2} / {diFt:F2} ft";
-            _scRadii.Text = $"{rmFt:F2} / {roFt:F2} / {riFt:F2} ft";
-            _scWallGeom.Text = $"{tw:F2}' ({tw * 12:F0}\") / {hw:F2}' / {agFt2:F2} ft² ({agIn2:N0} in²)";
-            _scWallGeom.BackColor = apiGeomPass ? Color.LightGreen : Color.LightCoral;
-            _scVolWt.Text = $"{vwFt3:N2} ft³ / {wwKips:F2} k / {wwFactored:F2} k";
-            _scEccKern.Text = $"{eccFt:F3}' ({eccIn:F2}\") {(inKern ? "<" : ">=")} {kernIn:F2}\" ({(inKern ? "COMP" : "TENS")})";
-            _scEccKern.BackColor = inKern ? Color.LightGreen : Color.LemonChiffon;
-            _scIxSx.Text = $"{ixFt4:N2} ft⁴ / {sxFt3:N2} ft³";
-            _scStressFaFb.Text = $"fa = {faKsf:F3} / fb = {fbKsf:F3} ksf";
-            _scStressMaxMin.Text = $"{fmaxKsf:F3} / {fminKsf:F3} ksf ({fmaxPsi:F2} / {fminPsi:F2} psi)";
-            _scSoilPress.Text = $"{sigmaVMaxPsf:N0} / {ph1Psf:F1} psf (Ka = {ka1:0.####})";
-            _scSoilForce.Text = $"Fh = {fh1KipFt:F3} k/ft / y = {ySoilFt:F2} ft";
-            _scHoopTension.Text = $"Th = {th1KipFt:F3} k/ft (Rm = {rmFt:F2} ft)";
-            _scHoopLoadSteel.Text = $"{ashLoad1:F4} in²/ft (Ka = {ka1:0.####})";
-            _scHoopApiMin.Text = $"{ashMin1Ft:F3} in²/ft ({ashMinWall:F2} in²) / Gov={ashGov1Ft:F3}";
-            _scHoopPrelim.Text = $"sth={sHoopThIn:F2}\" / Min {nHoopFaceMin}/face ({nHoopTotMin} tot) @ {sHoopPrelimIn:F2}\"";
+            bool allPass = apiGeomPass && vertMinPass && localFlexPass && localShearPass && pmPass && hoopPass && anchorPass;
+            double localShearDcr = localShear.phiVcKips > 0 ? (vu2Fact / localShear.phiVcKips) : 0;
 
-            // --- Populate Column 2 ---
-            _scVertMomentSvc.Text = $"M = {m1Svc:F3} kip-ft/ft (Ka = {ka1:0.####})";
-            _scVertMomentFact.Text = $"Mu = {mu1Fact:F3} kip-ft/ft ({mu1Fact * 12.0:F2} k-in/ft)";
-            _scVertReqSteel.Text = $"d = {dDesignIn:F1}\" ({dExactIn:F2}\") / As,req = {asReq1:F4} in²/ft";
-            _scVertApiMin.Text = $"{asvMinTotal:F2} in² ({asvMin1Ft:F3}/ft) / ρg={rhoG * 100.0:F4}% ({(vertMinPass ? "PASS" : "FAIL")})";
-            _scVertApiMin.BackColor = vertMinPass ? Color.LightGreen : Color.LightCoral;
-            _scVertFlexCap.Text = $"a={localFlex.aIn:F3}\" / Mn={localFlex.mnKipIn:F2} k-in / φMn={localFlex.phiMnKipFt:F2} k-ft";
-            _scVertFlexCD.Text = $"{localFlex.phiMnKipFt:F2} / {muGovLocal:F2} = {localFlexCD:F2} (DCR {localFlexDcr * 100.0:F1}% {(localFlexPass ? "PASS" : "FAIL")})";
-            _scVertFlexCD.BackColor = localFlexPass ? Color.LightGreen : Color.LightCoral;
-            _scVertShear.Text = $"{vu2Fact:F2} k/ft vs Vc={localShear.vcKips:F2} / φVc={localShear.phiVcKips:F2} ({(localShearPass ? "PASS" : "FAIL")})";
-            _scVertShear.BackColor = localShearPass ? Color.LightGreen : Color.LightCoral;
-            _scAnnPuC.Text = $"{puTotalKips:N2} k / c={pmWithSw.cIn:F3}\" / a={pmWithSw.aIn:F3}\"";
-            _scAnnConc.Text = $"Ac={pmWithSw.acIn2:N1} / Cc={pmWithSw.ccKips:N1} k / yc={pmWithSw.ycIn:F2}\"";
-            _scAnnSteel.Text = $"ΣFsi={pmWithSw.sumFsKips:N1} k / Ms={pmWithSw.msKipFt:N1} / εt={pmWithSw.epsT:F5}";
-            _scAnnCapDcr.Text = $"Pn={pmWithSw.pnKips:N1} / φMn={pmWithSw.phiMnKipFt:N1} k-ft ({pmWithSw.dcrPM * 100.0:F2}% {(pmPass ? "PASS" : "FAIL")})";
-            _scAnnCapDcr.BackColor = pmPass ? Color.LightGreen : Color.LightCoral;
-            _scAnnNoSw.Text = $"c={pmNoSw.cIn:F3}\" / φMn={pmNoSw.phiMnKipFt:N2} k-ft ({pmNoSw.dcrPM * 100.0:F2}%)";
-            _scDetailVert.Text = $"{vertCount} {vertBarLbl} EF ({vertTotal} tot, {asVertTotal:F2} in²) @ {soIn:F2}\"/ {siIn:F2}\"";
-            _scDetailHoop.Text = $"{hoopCount} {hoopBarLbl} EF ({hoopTotalRings} tot) @ {sHoopActualIn:F2}\" ({ashProv1Ft:F3} {(hoopPass ? "PASS" : "FAIL")})";
-            _scDetailHoop.BackColor = hoopPass ? Color.LightGreen : Color.LightCoral;
-            _scDevLengths.Text = $"V:{ldVertIn:F2}\" / H:{ldHoopIn:F2}\" / Avail:{lAvailFootingIn:F1}\" ({(anchorPass ? "PASS" : "FAIL")})";
-            _scDevLengths.BackColor = anchorPass ? Color.LightGreen : Color.LightCoral;
-            _scLapSplices.Text = $"V:{lspVertCalc:F2}\" (Adopt {lspVertAdopt:F0}\") / H:{lspHoopCalc:F2}\" (Adopt {lspHoopAdopt:F0}\")";
+            // --- Populate Pinned Top Summary Banner ---
+            _lblScStatusVal.Text = allPass ? "PASS — ALL CHECKS OK" : "CHECK REQUIRED";
+            _lblScStatusSub.Text = $"API 650 Annex B & ACI 318-19 (Ka = {ka1:0.####})";
+            _scCardStatus.BackColor = allPass ? Color.FromArgb(212, 237, 218) : Color.FromArgb(248, 215, 218);
+            _lblScStatusVal.ForeColor = allPass ? Color.FromArgb(21, 87, 36) : Color.FromArgb(114, 28, 36);
 
-            // --- Populate Column 3 (Full Annular ACI 318-19 P-M Interaction Table) ---
+            _lblScVertVal.Text = $"{vertCount} {vertBarLbl} EF ({vertTotal} total)";
+            _lblScVertSub.Text = $"Outer {soIn:F2}\" | Inner {siIn:F2}\" | As = {asVertTotal:F2} in²";
+
+            _lblScHoopVal.Text = $"{hoopCount} {hoopBarLbl} EF ({hoopTotalRings} rings)";
+            _lblScHoopSub.Text = $"Spacing {sHoopActualIn:F2}\" O.C. | {ashProv1Ft:F3} in²/ft";
+
+            _lblScPmVal.Text = $"{pmWithSw.dcrPM * 100.0:F2}% ({(pmPass ? "PASS" : "FAIL")})";
+            _lblScPmSub.Text = $"φMn = {pmWithSw.phiMnKipFt:N1} vs Mu = {muVal:N1} k-ft";
+            _scCardPm.BackColor = pmPass ? Color.FromArgb(232, 248, 236) : Color.FromArgb(248, 215, 218);
+            _lblScPmVal.ForeColor = pmPass ? Color.FromArgb(21, 87, 36) : Color.FromArgb(114, 28, 36);
+
+            // --- Tab 1: Summary & Governing Checks ---
+            _dgvScSummary.Rows.Clear();
+            AddScGridSection(_dgvScSummary, "Governing Design Checks (API 650 Annex B & ACI 318-19)");
+            AddScGridRow(_dgvScSummary, "API 650 Minimum Wall Geometry", "tw ≥ 12\", Hw ≥ 2', f'c ≥ 3 ksi",
+                $"tw = {tw * 12:F0}\", Hw = {hw:F2}', f'c = {fcKsi:F1} ksi", apiGeomPass ? "PASS" : "FAIL",
+                apiGeomPass ? ScStatusTone.Pass : ScStatusTone.Fail);
+            AddScGridRow(_dgvScSummary, "Annular Kern / Full Compression Check", "e < k",
+                $"e = {eccIn:F2} in vs k = {kernIn:F2} in", inKern ? "PASS (Full Comp.)" : "PARTIAL TENSION",
+                inKern ? ScStatusTone.Pass : ScStatusTone.Warn);
+            AddScGridRow(_dgvScSummary, "Horizontal Hoop Reinforcement", "As,h,prov ≥ As,h,gov",
+                $"{ashProv1Ft:F3} vs {ashGov1Ft:F3} in²/ft", hoopPass ? "PASS" : "FAIL",
+                hoopPass ? ScStatusTone.Pass : ScStatusTone.Fail);
+            AddScGridRow(_dgvScSummary, "Vertical Minimum Reinforcement", "As,v,tot ≥ As,v,min",
+                $"{asVertTotal:F2} vs {asvMinTotal:F2} in² (ρg = {rhoG * 100.0:F3}%)", vertMinPass ? "PASS" : "FAIL",
+                vertMinPass ? ScStatusTone.Pass : ScStatusTone.Fail);
+            AddScGridRow(_dgvScSummary, "Local Cantilever Flexure (1.6 H)", "φMn ≥ Mu",
+                $"{localFlex.phiMnKipFt:F2} vs {muGovLocal:F2} kip-ft/ft (C/D = {localFlexCD:F2})", localFlexPass ? "PASS" : "FAIL",
+                localFlexPass ? ScStatusTone.Pass : ScStatusTone.Fail);
+            AddScGridRow(_dgvScSummary, "Local One-Way Shear (1.6 Fh)", "φVc ≥ Vu",
+                $"{localShear.phiVcKips:F2} vs {vu2Fact:F2} kip/ft (DCR = {localShearDcr * 100.0:F1}%)", localShearPass ? "PASS" : "FAIL",
+                localShearPass ? ScStatusTone.Pass : ScStatusTone.Fail);
+            AddScGridRow(_dgvScSummary, "Full 360° Annular P-M Interaction", "φMn ≥ Mu (at Pu,tot)",
+                $"{pmWithSw.phiMnKipFt:N1} vs {muVal:N1} kip-ft (DCR = {pmWithSw.dcrPM * 100.0:F2}%)", pmPass ? "PASS" : "FAIL",
+                pmPass ? ScStatusTone.Pass : ScStatusTone.Fail);
+            AddScGridRow(_dgvScSummary, "Footing Anchorage Embedment", "l_avail ≥ ld,v",
+                $"{lAvailFootingIn:F1} vs {ldVertIn:F2} in (hf = {hfFt * 12:F0}\")", anchorPass ? "PASS" : "FAIL",
+                anchorPass ? ScStatusTone.Pass : ScStatusTone.Fail);
+
+            AddScGridSection(_dgvScSummary, "Adopted Reinforcement & Class B Lap Splice Schedule");
+            AddScGridRow(_dgvScSummary, "Vertical Bars (Each Face)", "Vertical Layout", $"{vertCount} {vertBarLbl}", $"{vertTotal} bars total");
+            AddScGridRow(_dgvScSummary, "Vertical Bar Spacing (Outer Face)", "so", $"{soIn:F2}", "in O.C.");
+            AddScGridRow(_dgvScSummary, "Vertical Bar Spacing (Inner Face)", "si", $"{siIn:F2}", "in O.C.");
+            AddScGridRow(_dgvScSummary, "Horizontal Hoop Rings (Each Face)", "Hoop Layout", $"{hoopCount} {hoopBarLbl}", $"{hoopTotalRings} rings total");
+            AddScGridRow(_dgvScSummary, "Horizontal Hoop Vertical Spacing", "sh", $"{sHoopActualIn:F2}", "in O.C.");
+            AddScGridRow(_dgvScSummary, "Adopted Class B Lap Splice (Vertical)", "1.3 × ld,v", $"{lspVertAdopt:F0}", $"in (calc {lspVertCalc:F2}\")");
+            AddScGridRow(_dgvScSummary, "Adopted Class B Lap Splice (Hoop)", "1.3 × ld,h", $"{lspHoopAdopt:F0}", $"in (calc {lspHoopCalc:F2}\")");
+
+            // --- Tab 2: Geometry & Elastic Stresses ---
+            _dgvScGeomStress.Rows.Clear();
+            AddScGridSection(_dgvScGeomStress, "Ring-Wall Geometry & Self-Weight (API 650 Annex B, B.4.2.2)");
+            AddScGridRow(_dgvScGeomStress, "Centerline Diameter", "D_CL", $"{dcl:F2}", "ft");
+            AddScGridRow(_dgvScGeomStress, "Outer Diameter", "Do", $"{doFt:F2}", "ft");
+            AddScGridRow(_dgvScGeomStress, "Inner Diameter", "Di", $"{diFt:F2}", "ft");
+            AddScGridRow(_dgvScGeomStress, "Centerline Radius", "Rm", $"{rmFt:F2}", "ft");
+            AddScGridRow(_dgvScGeomStress, "Outer Radius", "Ro", $"{roFt:F2}", "ft");
+            AddScGridRow(_dgvScGeomStress, "Inner Radius", "Ri", $"{riFt:F2}", "ft");
+            AddScGridRow(_dgvScGeomStress, "Wall Thickness", "tw", $"{tw:F2} ({tw * 12:F0} in)", tw >= 1.0 ? "ft — PASS" : "ft — FAIL",
+                tw >= 1.0 ? ScStatusTone.Pass : ScStatusTone.Fail);
+            AddScGridRow(_dgvScGeomStress, "Wall Height / Founding Depth", "Hw", $"{hw:F2}", hw >= 2.0 ? "ft — PASS" : "ft — FAIL",
+                hw >= 2.0 ? ScStatusTone.Pass : ScStatusTone.Fail);
+            AddScGridRow(_dgvScGeomStress, "Gross Cross-Sectional Area (ft²)", "Ag", $"{agFt2:F2}", "ft²");
+            AddScGridRow(_dgvScGeomStress, "Gross Cross-Sectional Area (in²)", "Ag", $"{agIn2:N2}", "in²");
+            AddScGridRow(_dgvScGeomStress, "Concrete Volume", "Vw", $"{vwFt3:N2}", "ft³");
+            AddScGridRow(_dgvScGeomStress, "Ring-Wall Self-Weight", "Ww", $"{wwKips:F2}", "kip");
+            AddScGridRow(_dgvScGeomStress, "Factored Self-Weight", "1.2 Ww", $"{wwFactored:F2}", "kip");
+            AddScGridRow(_dgvScGeomStress, "Total Factored Axial Load (incl. SW)", "Pu,total", $"{puTotalKips:N2}", "kip");
+
+            AddScGridSection(_dgvScGeomStress, "Annular Section Properties & Elastic Stresses");
+            AddScGridRow(_dgvScGeomStress, "Load Eccentricity (ft)", "e", $"{eccFt:F3}", "ft");
+            AddScGridRow(_dgvScGeomStress, "Load Eccentricity (in)", "e", $"{eccIn:F2}", "in");
+            AddScGridRow(_dgvScGeomStress, "Kern Radius", "k", $"{kernIn:F2}", inKern ? "in — IN KERN" : "in — TENSION",
+                inKern ? ScStatusTone.Pass : ScStatusTone.Warn);
+            AddScGridRow(_dgvScGeomStress, "Annular Moment of Inertia", "Ix", $"{ixFt4:N2}", "ft⁴");
+            AddScGridRow(_dgvScGeomStress, "Annular Section Modulus", "Sx", $"{sxFt3:N2}", "ft³");
+            AddScGridRow(_dgvScGeomStress, "Average Axial Stress", "fa", $"{faKsf:F3}", "ksf");
+            AddScGridRow(_dgvScGeomStress, "Extreme Fiber Bending Stress", "fb", $"{fbKsf:F3}", "ksf");
+            AddScGridRow(_dgvScGeomStress, "Maximum Concrete Stress (ksf)", "fmax", $"{fmaxKsf:F3}", "ksf");
+            AddScGridRow(_dgvScGeomStress, "Maximum Concrete Stress (psi)", "fmax", $"{fmaxPsi:F2}", "psi");
+            AddScGridRow(_dgvScGeomStress, "Minimum Concrete Stress (ksf)", "fmin", $"{fminKsf:F3}", "ksf");
+            AddScGridRow(_dgvScGeomStress, "Minimum Concrete Stress (psi)", "fmin", $"{fminPsi:F2}", "psi");
+
+            // --- Tab 3: Soil Pressure & Hoop Design ---
+            _dgvScSoilHoop.Rows.Clear();
+            AddScGridSection(_dgvScSoilHoop, $"Lateral Earth Pressure & Circumferential Hoop Tension (Ka = {ka1:0.####})");
+            AddScGridRow(_dgvScSoilHoop, "Selected Active Earth Pressure Coeff.", "Ka", $"{ka1:0.####}", "—");
+            AddScGridRow(_dgvScSoilHoop, "Max Vertical Soil Pressure at Base", "σv", $"{sigmaVMaxPsf:N0}", "psf");
+            AddScGridRow(_dgvScSoilHoop, "Lateral Earth Pressure at Base", "ph", $"{ph1Psf:F1}", "psf");
+            AddScGridRow(_dgvScSoilHoop, "Resultant Lateral Earth Force", "Fh", $"{fh1KipFt:F3}", "kip/ft");
+            AddScGridRow(_dgvScSoilHoop, "Resultant Height Above Base (Hw / 3)", "y", $"{ySoilFt:F2}", "ft");
+            AddScGridRow(_dgvScSoilHoop, "Circumferential Hoop Tension", "Th", $"{th1KipFt:F3}", "kip/ft");
+
+            AddScGridSection(_dgvScSoilHoop, "Horizontal Hoop Reinforcement Design (API 650 B.4.2.3(d))");
+            AddScGridRow(_dgvScSoilHoop, "Load-Based Hoop Steel Required", "As,h (Load)", $"{ashLoad1:F4}", "in²/ft");
+            AddScGridRow(_dgvScSoilHoop, "API 650 Min. Hoop Steel (per ft)", "As,h,min", $"{ashMin1Ft:F3}", "in²/ft");
+            AddScGridRow(_dgvScSoilHoop, "API 650 Min. Hoop Steel (total wall)", "As,h,min,tot", $"{ashMinWall:F2}", "in²");
+            AddScGridRow(_dgvScSoilHoop, "Governing Required Hoop Steel", "As,h,gov", $"{ashGov1Ft:F3}", "in²/ft");
+            AddScGridRow(_dgvScSoilHoop, "Theoretical Max Hoop Spacing", "sth", $"{sHoopThIn:F2}", "in");
+            AddScGridRow(_dgvScSoilHoop, "Effective Wall Height for Hoops", "h_eff", $"{hEffIn:F2}", "in");
+            AddScGridRow(_dgvScSoilHoop, "Minimum Required Hoop Rings / Face", "N_h,min", $"{nHoopFaceMin}", $"rings/face ({nHoopTotMin} tot)");
+            AddScGridRow(_dgvScSoilHoop, "Preliminary Spacing at Min. Rings", "s_prelim", $"{sHoopPrelimIn:F2}", "in");
+            AddScGridRow(_dgvScSoilHoop, "Adopted Hoop Rings / Face", "N_h", $"{hoopCount} {hoopBarLbl}", $"rings/face ({hoopTotalRings} tot)");
+            AddScGridRow(_dgvScSoilHoop, "Actual Hoop Vertical Spacing", "sh", $"{sHoopActualIn:F2}", "in O.C.");
+            AddScGridRow(_dgvScSoilHoop, "Provided Horizontal Hoop Steel", "As,h,prov", $"{ashProv1Ft:F3}", hoopPass ? "in²/ft — PASS" : "in²/ft — FAIL",
+                hoopPass ? ScStatusTone.Pass : ScStatusTone.Fail);
+
+            // --- Tab 4: Vertical Flexure & Shear ---
+            _dgvScVertFlexShear.Rows.Clear();
+            AddScGridSection(_dgvScVertFlexShear, $"Vertical Cantilever Bending & Flexural Strength (Ka = {ka1:0.####})");
+            AddScGridRow(_dgvScVertFlexShear, "Service Cantilever Bending Moment", "M", $"{m1Svc:F3}", "kip-ft/ft");
+            AddScGridRow(_dgvScVertFlexShear, "Factored Cantilever Moment (1.6 H)", "Mu", $"{mu1Fact:F3}", "kip-ft/ft");
+            AddScGridRow(_dgvScVertFlexShear, "Factored Cantilever Moment (kip-in)", "Mu", $"{mu1Fact * 12.0:F2}", "kip-in/ft");
+            AddScGridRow(_dgvScVertFlexShear, "Exact Wall Effective Depth", "d_exact", $"{dExactIn:F2}", "in");
+            AddScGridRow(_dgvScVertFlexShear, "Design Wall Effective Depth", "d", $"{dDesignIn:F1}", "in");
+            AddScGridRow(_dgvScVertFlexShear, "Required Flexural Steel (1-ft strip)", "As,req", $"{asReq1:F4}", "in²/ft");
+            AddScGridRow(_dgvScVertFlexShear, "API 650 Min. Vertical Steel (per ft)", "As,v,min", $"{asvMin1Ft:F3}", "in²/ft");
+            AddScGridRow(_dgvScVertFlexShear, "API 650 Min. Vertical Steel (total)", "As,v,min,tot", $"{asvMinTotal:F2}", "in²");
+            AddScGridRow(_dgvScVertFlexShear, "Provided Total Vertical Steel", "As,v,tot", $"{asVertTotal:F2}", vertMinPass ? "in² — PASS" : "in² — FAIL",
+                vertMinPass ? ScStatusTone.Pass : ScStatusTone.Fail);
+            AddScGridRow(_dgvScVertFlexShear, "Vertical Reinforcement Ratio", "ρg", $"{rhoG * 100.0:F4}", "%");
+            AddScGridRow(_dgvScVertFlexShear, "Whitney Stress Block Depth", "a", $"{localFlex.aIn:F3}", "in");
+            AddScGridRow(_dgvScVertFlexShear, "Nominal Flexural Strength", "Mn", $"{localFlex.mnKipIn:F2}", "kip-in/ft");
+            AddScGridRow(_dgvScVertFlexShear, "Design Flexural Strength (φ = 0.90)", "φMn", $"{localFlex.phiMnKipFt:F2}", "kip-ft/ft");
+            AddScGridRow(_dgvScVertFlexShear, "Local Flexure Capacity/Demand Ratio", "φMn / Mu", $"{localFlexCD:F2}", localFlexPass ? "PASS" : "FAIL",
+                localFlexPass ? ScStatusTone.Pass : ScStatusTone.Fail);
+            AddScGridRow(_dgvScVertFlexShear, "Local Flexure Utilization (DCR)", "Mu / φMn", $"{localFlexDcr * 100.0:F1}", "%");
+
+            AddScGridSection(_dgvScVertFlexShear, "Local One-Way Shear Verification (ACI 318-19 §22.5)");
+            AddScGridRow(_dgvScVertFlexShear, "Factored One-Way Shear (1.6 Fh)", "Vu", $"{vu2Fact:F3}", "kip/ft");
+            AddScGridRow(_dgvScVertFlexShear, "Nominal Concrete Shear Capacity", "Vc", $"{localShear.vcKips:F2}", "kip/ft");
+            AddScGridRow(_dgvScVertFlexShear, "Design Shear Capacity (φ = 0.75)", "φVc", $"{localShear.phiVcKips:F2}", "kip/ft");
+            AddScGridRow(_dgvScVertFlexShear, "One-Way Shear Utilization (DCR)", "Vu / φVc", $"{localShearDcr * 100.0:F1}%", localShearPass ? "PASS" : "FAIL",
+                localShearPass ? ScStatusTone.Pass : ScStatusTone.Fail);
+
+            // --- Tab 5: Step 5 Full 360-Degree Annular P-M Interaction ---
+            _dgvScPmValues.Rows.Clear();
+            AddScGridSection(_dgvScPmValues, "Solved 360° Annular Section (With Self-Weight)");
+            AddScGridRow(_dgvScPmValues, "Factored Axial Demand (incl. 1.2 Ww)", "Pu,total", $"{puTotalKips:N2}", "kip");
+            AddScGridRow(_dgvScPmValues, "Factored Overturning Moment", "Mu", $"{muVal:N2}", "kip-ft");
+            AddScGridRow(_dgvScPmValues, "Solved Neutral Axis Depth", "c", $"{pmWithSw.cIn:F3}", "in");
+            AddScGridRow(_dgvScPmValues, "Equivalent Stress Block Depth", "a = β1·c", $"{pmWithSw.aIn:F3}", "in");
+            AddScGridRow(_dgvScPmValues, "Concrete Compression Area", "Ac", $"{pmWithSw.acIn2:N2}", "in²");
+            AddScGridRow(_dgvScPmValues, "Concrete Compression Force", "Cc", $"{pmWithSw.ccKips:N2}", "kip");
+            AddScGridRow(_dgvScPmValues, "Compression Zone Centroid", "yc", $"{pmWithSw.ycIn:F2}", "in");
+            AddScGridRow(_dgvScPmValues, "Concrete Moment Contribution", "Mc", $"{pmWithSw.mcKipFt:N2}", "kip-ft");
+            AddScGridRow(_dgvScPmValues, "Net Longitudinal Steel Force", "ΣFsi", $"{pmWithSw.sumFsKips:N2}", "kip");
+            AddScGridRow(_dgvScPmValues, "Steel Moment Contribution", "Ms", $"{pmWithSw.msKipFt:N2}", "kip-ft");
+            AddScGridRow(_dgvScPmValues, "Extreme Tension Steel Strain", "εt", $"{pmWithSw.epsT:F5}", "in/in");
+            AddScGridRow(_dgvScPmValues, "Strength Reduction Factor", "φ", $"{pmWithSw.phi:F2}", "—");
+            AddScGridRow(_dgvScPmValues, "Nominal Axial Capacity", "Pn", $"{pmWithSw.pnKips:N2}", "kip");
+            AddScGridRow(_dgvScPmValues, "Design Axial Capacity", "φPn", $"{pmWithSw.phiPnKips:N2}", "kip");
+            AddScGridRow(_dgvScPmValues, "Nominal Flexural Capacity", "Mn", $"{pmWithSw.mnKipFt:N2}", "kip-ft");
+            AddScGridRow(_dgvScPmValues, "Design Flexural Capacity", "φMn", $"{pmWithSw.phiMnKipFt:N2}", "kip-ft");
+            AddScGridRow(_dgvScPmValues, "Annular P-M Utilization (DCR)", "Mu / φMn", $"{pmWithSw.dcrPM * 100.0:F2}%", pmPass ? "PASS" : "FAIL",
+                pmPass ? ScStatusTone.Pass : ScStatusTone.Fail);
+
+            AddScGridSection(_dgvScPmValues, "Sensitivity Check — Excluding Ring-Wall Self-Weight");
+            AddScGridRow(_dgvScPmValues, "Factored Tank Axial Load (No SW)", "Pu", $"{pVal:N2}", "kip");
+            AddScGridRow(_dgvScPmValues, "Solved Neutral Axis Depth (No SW)", "c (No SW)", $"{pmNoSw.cIn:F3}", "in");
+            AddScGridRow(_dgvScPmValues, "Design Moment Capacity (No SW)", "φMn (No SW)", $"{pmNoSw.phiMnKipFt:N2}", "kip-ft");
+            bool pmNoSwPass = pmNoSw.dcrPM <= 1.0 && pmNoSw.phiMnKipFt >= muVal;
+            AddScGridRow(_dgvScPmValues, "Annular P-M DCR (No SW)", "Mu / φMn", $"{pmNoSw.dcrPM * 100.0:F2}%", pmNoSwPass ? "PASS" : "FAIL",
+                pmNoSwPass ? ScStatusTone.Pass : ScStatusTone.Fail);
+
+            // Populate Right-Side P-M Interaction Curve Table
             _dgvStep5PM.Rows.Clear();
             var cList = new System.Collections.Generic.List<double>();
             double cSol = pmWithSw.cIn;
@@ -502,24 +887,40 @@ namespace WaterTankTool_WFA.Foundation_Properties
                 );
                 if (isSolvedRow)
                 {
-                    _dgvStep5PM.Rows[rowIdx].DefaultCellStyle.BackColor = Color.LightGreen;
+                    _dgvStep5PM.Rows[rowIdx].DefaultCellStyle.BackColor = Color.FromArgb(212, 237, 218);
+                    _dgvStep5PM.Rows[rowIdx].DefaultCellStyle.ForeColor = Color.FromArgb(21, 87, 36);
                     _dgvStep5PM.Rows[rowIdx].DefaultCellStyle.Font = new Font(_dgvStep5PM.Font, FontStyle.Bold);
                 }
             }
 
-            bool allPass = apiGeomPass && vertMinPass && localFlexPass && localShearPass && pmPass && hoopPass && anchorPass;
-            _scPmSummary.Text =
-                $"WITH SELF-WEIGHT (Pu,tot = {puTotalKips:N2} kip):\r\n" +
-                $"  Demand   (Pu, Mu)   = ({puTotalKips:N2} k, {muVal:N2} k-ft)\r\n" +
-                $"  Capacity (φPn, φMn) = ({pmWithSw.phiPnKips:N2} k, {pmWithSw.phiMnKipFt:N2} k-ft)\r\n" +
-                $"  c = {pmWithSw.cIn:F3}\" | εt = {pmWithSw.epsT:F5} (φ={pmWithSw.phi:F2}) | DCR = {pmWithSw.dcrPM * 100.0:F2}% {(pmPass ? "PASS" : "FAIL")}\r\n" +
-                $"EXCL. SELF-WEIGHT (Pu = {pVal:N2} kip):\r\n" +
-                $"  c = {pmNoSw.cIn:F3}\" | φMn = {pmNoSw.phiMnKipFt:N2} k-ft | DCR = {pmNoSw.dcrPM * 100.0:F2}%\r\n" +
-                $"REBAR SCHEDULE (Cover = {coverIn:0.##}\", hf = {hfFt * 12:0.#}\"):\r\n" +
-                $"  Vert: {vertCount} {vertBarLbl} EF ({vertTotal} tot) @ {soIn:F2}\" Out / {siIn:F2}\" In\r\n" +
-                $"  Hoop: {hoopCount} {hoopBarLbl} EF ({hoopTotalRings} rings) @ {sHoopActualIn:F2}\" O.C.\r\n" +
-                $"  Dev/Splice: V {ldVertIn:F2}\"/{lspVertAdopt:F0}\" | H {ldHoopIn:F2}\"/{lspHoopAdopt:F0}\" | STATUS: {(allPass ? "PASS" : "CHECK")}";
-            _scPmSummary.BackColor = allPass ? Color.LightGreen : Color.LightCoral;
+            // --- Tab 6: Detailing, Development Lengths & Class B Lap Splices ---
+            _dgvScDetailing.Rows.Clear();
+            AddScGridSection(_dgvScDetailing, "Vertical & Horizontal Reinforcement Detailing");
+            AddScGridRow(_dgvScDetailing, "Vertical Bar Size", "Bar", vertBarLbl, $"Ab = {vertBarArea:F2} in²");
+            AddScGridRow(_dgvScDetailing, "Vertical Bars per Face", "N_v / face", $"{vertCount}", "bars/face");
+            AddScGridRow(_dgvScDetailing, "Total Vertical Bars (Both Faces)", "N_v,total", $"{vertTotal}", "bars");
+            AddScGridRow(_dgvScDetailing, "Outer Face Vertical Spacing", "so", $"{soIn:F2}", "in O.C.");
+            AddScGridRow(_dgvScDetailing, "Inner Face Vertical Spacing", "si", $"{siIn:F2}", "in O.C.");
+            AddScGridRow(_dgvScDetailing, "Total Vertical Steel Area", "As,v,tot", $"{asVertTotal:F2}", "in²");
+            AddScGridRow(_dgvScDetailing, "Horizontal Hoop Bar Size", "Bar", hoopBarLbl, $"Ab = {hoopBarArea:F2} in²");
+            AddScGridRow(_dgvScDetailing, "Hoop Rings per Face", "N_h / face", $"{hoopCount}", "rings/face");
+            AddScGridRow(_dgvScDetailing, "Total Hoop Rings (Both Faces)", "N_h,total", $"{hoopTotalRings}", "rings");
+            AddScGridRow(_dgvScDetailing, "Actual Hoop Vertical Spacing", "sh", $"{sHoopActualIn:F2}", "in O.C.");
+            AddScGridRow(_dgvScDetailing, "Provided Hoop Steel Area", "As,h,prov", $"{ashProv1Ft:F3}", hoopPass ? "in²/ft — PASS" : "in²/ft — FAIL",
+                hoopPass ? ScStatusTone.Pass : ScStatusTone.Fail);
+
+            AddScGridSection(_dgvScDetailing, "Tension Development Lengths, Footing Anchorage & Class B Lap Splices");
+            AddScGridRow(_dgvScDetailing, "Vertical Bar Tension Dev. Length", "ld,v", $"{ldVertIn:F2}", "in");
+            AddScGridRow(_dgvScDetailing, "Horizontal Hoop Tension Dev. Length", "ld,h", $"{ldHoopIn:F2}", "in");
+            AddScGridRow(_dgvScDetailing, "Available Footing Embedment Depth", "l_avail", $"{lAvailFootingIn:F1}", $"in (hf = {hfFt * 12:F0}\", cc = {coverIn:0.##}\")");
+            AddScGridRow(_dgvScDetailing, "Footing Anchorage Verification", "l_avail ≥ ld,v", $"{lAvailFootingIn:F1} vs {ldVertIn:F2}", anchorPass ? "PASS" : "FAIL",
+                anchorPass ? ScStatusTone.Pass : ScStatusTone.Fail);
+            AddScGridRow(_dgvScDetailing, "Vertical Class B Lap Splice (Calc.)", "1.3 × ld,v", $"{lspVertCalc:F2}", "in");
+            AddScGridRow(_dgvScDetailing, "Vertical Class B Lap Splice (Adopted)", "L_lap,v", $"{lspVertAdopt:F0}", "in");
+            AddScGridRow(_dgvScDetailing, "Hoop Class B Lap Splice (Calc.)", "1.3 × ld,h", $"{lspHoopCalc:F2}", "in");
+            AddScGridRow(_dgvScDetailing, "Hoop Class B Lap Splice (Adopted)", "L_lap,h", $"{lspHoopAdopt:F0}", "in");
+
+            ClearAllScGridSelections();
         }
 
         private TextBox AddResultRow(Panel pnl, string labelText, string initialValue, ref int y, bool isHeader = false, int xOffset = 20)
@@ -574,11 +975,6 @@ namespace WaterTankTool_WFA.Foundation_Properties
             double vuTotal = (anchorBolt != null && anchorBolt.Vu > 0) ? anchorBolt.Vu : vuGov;
             if (vuTotal <= 0) vuTotal = 57.22;
 
-            _txtNumLegs.Text = numLegs.ToString(CultureInfo.InvariantCulture);
-            _txtPuTotal.Text = puTotal.ToString("F2", CultureInfo.InvariantCulture);
-            _txtMuTotal.Text = muTotal.ToString("F2", CultureInfo.InvariantCulture);
-            _txtVuTotal.Text = vuTotal.ToString("F3", CultureInfo.InvariantCulture);
-
             double autoB = (anchorBolt?.PedestalSize.HasValue == true && anchorBolt.PedestalSize.Value > 0) ? anchorBolt.PedestalSize.Value : 39.0;
             double autoL = (anchorBolt?.PedestalLength.HasValue == true && anchorBolt.PedestalLength.Value > 0) ? anchorBolt.PedestalLength.Value : autoB;
 
@@ -598,25 +994,22 @@ namespace WaterTankTool_WFA.Foundation_Properties
             double phiComp = (entity?.PhiCompression.HasValue == true && entity.PhiCompression.Value > 0) ? entity.PhiCompression.Value : 0.65;
             bool isSpiral = Math.Abs(phiComp - 0.75) < 0.01;
             double maxAxialFactor = isSpiral ? 0.85 : 0.80;
-            _txtPhiUsed.Text = isSpiral ? "0.75 (Spirals)" : "0.65 (Tied)";
+            string phiUsedText = isSpiral ? "0.75 (Spirals)" : "0.65 (Tied)";
 
             double gammaC = (entity?.GammaC.HasValue == true && entity.GammaC.Value > 0) ? entity.GammaC.Value : 150.0;
             double AsProv = (entity?.PedestalAsProv.HasValue == true && entity.PedestalAsProv.Value > 0) ? entity.PedestalAsProv.Value : 7.92;
 
-            // Step 1A: Pedestal Classification (lu / b_min <= 3.0)
+            // Pedestal Classification (lu / b_min <= 3.0)
             double lu_b = (Hp * 12.0) / bMin;
-            _txtPedClass.Text = lu_b.ToString("F2", CultureInfo.InvariantCulture) + " <= 3.0";
-            _txtPedClass.BackColor = eq.IsPedestal(Hp * 12.0, bMin) ? Color.LightGreen : Color.LightCoral;
+            bool pedClassPass = eq.IsPedestal(Hp * 12.0, bMin);
 
-            // Step 1B: Structural Slenderness (k * lu / r <= 22)
+            // Structural Slenderness (k * lu / r <= 22)
             double r = eq.RadiusOfGyrationSquare(bMin);
             double klu_r = (2.0 * (Hp * 12.0)) / r;
-            _txtSlender.Text = klu_r.ToString("F2", CultureInfo.InvariantCulture) + " <= 22";
-            _txtSlender.BackColor = eq.NeglectSlenderness(2.0, Hp * 12.0, r) ? Color.LightGreen : Color.LightCoral;
+            bool slenderPass = eq.NeglectSlenderness(2.0, Hp * 12.0, r);
 
-            // Step 2: Gravity Axial Load per Leg & Pedestal Self-Weight
+            // Gravity Axial Load per Leg & Pedestal Self-Weight
             double pGrav = eq.GravityAxialLoadPerLeg(puTotal, numLegs);
-            _txtPgravity.Text = pGrav.ToString("F2", CultureInfo.InvariantCulture);
 
             // Overturning Tension per Leg (from Anchor Bolt geometry)
             double coneDiamFt = (anchorBolt?.Dcone.HasValue == true && anchorBolt.Dcone.Value > 0) ? anchorBolt.Dcone.Value : 41.0469;
@@ -625,74 +1018,184 @@ namespace WaterTankTool_WFA.Foundation_Properties
             double totalTension = anchorEq.TotalOverturningTension(muTotal, coneRadius);
             double tLeg = anchorEq.TensionPerLeg(totalTension, anchorEq.TensionLegs(numLegs));
             if (tLeg < 0) tLeg = 0;
-            _txtTleg.Text = tLeg.ToString("F2", CultureInfo.InvariantCulture);
 
             double wPed = eq.PedestalSelfWeight(B, L, Hp, gammaC);
             double wPedFactored = eq.FactoredPedestalSelfWeight(wPed);
             double pCompTotal = pGrav + wPedFactored;
-            _txtPcompTotal.Text = pCompTotal.ToString("F2", CultureInfo.InvariantCulture);
 
-            // Step 4: Pedestal Concrete Bearing Check
+            // Pedestal Concrete Bearing Check
             double pedestalArea = B * L;
             double enhancement = eq.BearingEnhancementFactor(basePlateArea, pedestalArea);
             double bearingCap = eq.PedestalBearingCapacity(fcPrime, basePlateArea, enhancement, 0.65);
-            _txtBearingCap.Text = bearingCap.ToString("F2", CultureInfo.InvariantCulture);
-
             double bearingDC = eq.DemandCapacityRatio(pCompTotal, bearingCap);
-            SetRatioBox(_txtBearingDC, bearingDC);
+            bool bearingPass = bearingDC <= 1.0;
 
-            // Step 5: Pedestal Longitudinal Reinforcement
+            // Pedestal Longitudinal Reinforcement
             double asMin = eq.MinimumReinforcementArea(pedestalArea);
-            _txtAsMin.Text = asMin.ToString("F3", CultureInfo.InvariantCulture);
-            _txtAsProv.Text = AsProv.ToString("F2", CultureInfo.InvariantCulture);
-            _txtAsProv.BackColor = AsProv >= asMin ? Color.LightGreen : Color.LightCoral;
+            bool asMinPass = AsProv >= asMin;
 
-            // Step 6: Axial Compression Capacity
+            // Axial Compression Capacity
             double po = eq.NominalConcentricCompressionStrength(fcPrime, pedestalArea, AsProv, fy);
             double phiPn = eq.DesignAxialCompressionCapacity(po, phiComp, maxAxialFactor);
-            _txtPhiPn.Text = phiPn.ToString("F2", CultureInfo.InvariantCulture);
-
             double axialDC = eq.DemandCapacityRatio(pCompTotal, phiPn);
-            SetRatioBox(_txtAxialDC, axialDC);
+            bool axialPass = axialDC <= 1.0;
 
-            // Step 7: Pedestal Tensile Capacity Check
+            // Pedestal Tensile Capacity Check
             double phiTn = eq.DesignTensileCapacity(AsProv, fy, 0.90);
-            _txtUpliftCap.Text = phiTn.ToString("F2", CultureInfo.InvariantCulture);
-
             double upliftDC = eq.DemandCapacityRatio(tLeg, phiTn);
-            SetRatioBox(_txtUpliftDC, upliftDC);
+            bool upliftPass = upliftDC <= 1.0;
 
-            // Step 9: Horizontal Shear per Pedestal & Tie Spacing (computed before Step 8 moment demand)
+            // Horizontal Shear per Pedestal & Tie Spacing
             double vuPed = eq.HorizontalShearPerPedestal(vuTotal, numLegs);
-            _txtShearPed.Text = vuPed.ToString("F3", CultureInfo.InvariantCulture);
-
             double tieSpacing = eq.RequiredTieSpacing(1.0, bMin);
-            _txtTieSpacing.Text = tieSpacing.ToString("F1", CultureInfo.InvariantCulture);
 
-            // Step 8: Pedestal P-M Balanced Section Check (ACI 318 / Professor's Method)
+            // Pedestal P-M Balanced Section Check
             double cbVal, abVal, asbVal, mnbVal;
             double phiMnb = eq.BalancedSectionMomentCapacity(B, L, 3.5, fcPrime, fy, phiComp, out cbVal, out abVal, out asbVal, out mnbVal);
-            _txtPM_CbAb.Text = $"{cbVal.ToString("F2", CultureInfo.InvariantCulture)} / {abVal.ToString("F2", CultureInfo.InvariantCulture)}";
-            _txtPM_Asb.Text = asbVal.ToString("F2", CultureInfo.InvariantCulture);
-            _txtPM_Mnb.Text = mnbVal.ToString("F1", CultureInfo.InvariantCulture);
-            _txtPM_PhiMn.Text = phiMnb.ToString("F1", CultureInfo.InvariantCulture);
-
-            double pedMu = Math.Round(vuPed * Hp, 2); // Shear at top of pedestal * clear height Hp
-            _txtPM_Mu.Text = pedMu.ToString("F2", CultureInfo.InvariantCulture);
-
+            double pedMu = Math.Round(vuPed * Hp, 2);
             double pmDC = eq.DemandCapacityRatio(pedMu, phiMnb);
-            SetRatioBox(_txtPM_DC, pmDC);
+            bool pmPass = pmDC <= 1.0;
 
-            // Step 10: Pedestal-to-Footing Development Length
+            // Pedestal-to-Footing Development Length
             double ld = eq.TensionDevelopmentLength(fy, fcPrime, 1.0);
-            _txtFootingLd.Text = ld.ToString("F2", CultureInfo.InvariantCulture);
-
             double lProv = entity?.FootingAsProv ?? 30.0;
             if (Math.Abs(lProv - 5.28) < 0.01) lProv = 30.0;
-            _txtFootingLdProv.Text = lProv.ToString("F2", CultureInfo.InvariantCulture);
-
             double footingDC = eq.DemandCapacityRatio(ld, lProv);
-            SetRatioBox(_txtFootingDC, footingDC);
+            bool devPass = footingDC <= 1.0;
+
+            bool allPass = pedClassPass && slenderPass && bearingPass && asMinPass && axialPass && upliftPass && pmPass && devPass;
+
+            // --- Populate Pinned Top Summary Banner ---
+            _lblMcStatusVal.Text = allPass ? "PASS — ALL CHECKS OK" : "CHECK REQUIRED";
+            _lblMcStatusSub.Text = $"{numLegs} Legs | {B:0.#}\" × {L:0.#}\" × {Hp:0.##}' | φ = {phiUsedText}";
+            SingleColumnResultsUiHelper.ApplyCardTone(_mcCardStatus, _lblMcStatusVal,
+                allPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+
+            bool axialBearPass = axialPass && bearingPass;
+            _lblMcAxialVal.Text = $"{axialDC:F4} | {bearingDC:F4}";
+            _lblMcAxialSub.Text = axialBearPass ? "Axial & Bearing D/C PASS" : "Check Axial / Bearing";
+            SingleColumnResultsUiHelper.ApplyCardTone(_mcCardAxial, _lblMcAxialVal,
+                axialBearPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+
+            bool upliftPmPass = upliftPass && pmPass;
+            _lblMcUpliftVal.Text = $"{upliftDC:F4} | {pmDC:F4}";
+            _lblMcUpliftSub.Text = upliftPmPass ? "Uplift & P-M D/C PASS" : "Check Uplift / P-M";
+            SingleColumnResultsUiHelper.ApplyCardTone(_mcCardUplift, _lblMcUpliftVal,
+                upliftPmPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+
+            _lblMcDevVal.Text = $"{footingDC:F4} ({(devPass ? "PASS" : "FAIL")})";
+            _lblMcDevSub.Text = $"ld = {ld:F2}\" vs Prov = {lProv:F2}\"";
+            SingleColumnResultsUiHelper.ApplyCardTone(_mcCardDev, _lblMcDevVal,
+                devPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+
+            // --- Tab 1: Summary & Governing Checks ---
+            _dgvMcSummary.Rows.Clear();
+            SingleColumnResultsUiHelper.AddGridSection(_dgvMcSummary, "Governing Pedestal Design Checks");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcSummary, "Pedestal Classification", "lu / b_min ≤ 3.0",
+                $"{lu_b:F2} vs 3.00", pedClassPass ? "PASS" : "FAIL",
+                pedClassPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcSummary, "Slenderness Neglect Check", "k·lu / r ≤ 22",
+                $"{klu_r:F2} vs 22.0", slenderPass ? "PASS" : "FAIL",
+                slenderPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcSummary, "Concrete Bearing Capacity", "Pc / φPn ≤ 1.0",
+                $"{pCompTotal:F2} vs {bearingCap:F2} kip (D/C = {bearingDC:0.####})", bearingPass ? "PASS" : "FAIL",
+                bearingPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcSummary, "Minimum Longitudinal Steel", "As,prov ≥ As,min",
+                $"{AsProv:F2} vs {asMin:F3} in²", asMinPass ? "PASS" : "FAIL",
+                asMinPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcSummary, "Axial Compression Capacity", "Pc / φPn ≤ 1.0",
+                $"{pCompTotal:F2} vs {phiPn:F2} kip (D/C = {axialDC:0.####})", axialPass ? "PASS" : "FAIL",
+                axialPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcSummary, "Uplift Tensile Capacity", "T_leg / φTn ≤ 1.0",
+                $"{tLeg:F2} vs {phiTn:F2} kip (D/C = {upliftDC:0.####})", upliftPass ? "PASS" : "FAIL",
+                upliftPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcSummary, "Balanced P-M Moment Check", "Mu,ped / φMnb ≤ 1.0",
+                $"{pedMu:F2} vs {phiMnb:F1} kip-ft (D/C = {pmDC:0.####})", pmPass ? "PASS" : "FAIL",
+                pmPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcSummary, "Footing Development Length", "ld / l_prov ≤ 1.0",
+                $"{ld:F2} vs {lProv:F2} in (D/C = {footingDC:0.####})", devPass ? "PASS" : "FAIL",
+                devPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+
+            SingleColumnResultsUiHelper.AddGridSection(_dgvMcSummary, "Pedestal Summary");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcSummary, "Number of Legs", "N_legs", $"{numLegs}", "legs");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcSummary, "Pedestal Dimensions (B × L)", "B × L", $"{B:0.##} × {L:0.##}", "in");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcSummary, "Pedestal Height", "Hp", $"{Hp:F3}", "ft");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcSummary, "Transverse Reinf. Factor", "φ", phiUsedText, "—");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcSummary, "Max Tie Spacing", "s_max", $"{tieSpacing:F1}", "in");
+
+            // --- Tab 2: Geometry & Loads ---
+            _dgvMcGeomLoads.Rows.Clear();
+            SingleColumnResultsUiHelper.AddGridSection(_dgvMcGeomLoads, "Pedestal Geometry & Classification");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcGeomLoads, "Number of Legs", "N_legs", $"{numLegs}", "legs");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcGeomLoads, "Pedestal Width", "B", $"{B:0.##}", "in");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcGeomLoads, "Pedestal Length", "L", $"{L:0.##}", "in");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcGeomLoads, "Pedestal Height", "Hp", $"{Hp:F3}", "ft");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcGeomLoads, "Pedestal Classification Ratio", "lu / b_min", $"{lu_b:F2}",
+                pedClassPass ? "≤ 3.0 — PASS" : "> 3.0 — FAIL",
+                pedClassPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcGeomLoads, "Slenderness Ratio", "k·lu / r", $"{klu_r:F2}",
+                slenderPass ? "≤ 22 — PASS" : "> 22 — FAIL",
+                slenderPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcGeomLoads, "Transverse Reinforcement Factor", "φ", phiUsedText, "—");
+
+            SingleColumnResultsUiHelper.AddGridSection(_dgvMcGeomLoads, "Applied Tank Loads & Per-Leg Demands");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcGeomLoads, "Total Factored Axial Load", "Pu", $"{puTotal:F2}", "kip");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcGeomLoads, "Total Factored Moment", "Mu", $"{muTotal:F2}", "kip-ft");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcGeomLoads, "Total Factored Shear", "Vu", $"{vuTotal:F3}", "kip");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcGeomLoads, "Gravity Axial Load per Leg", "P_grav", $"{pGrav:F2}", "kip");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcGeomLoads, "Factored Pedestal Self-Weight", "1.2 W_p", $"{wPedFactored:F2}", "kip");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcGeomLoads, "Maximum Compression Load", "P_comp", $"{pCompTotal:F2}", "kip");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcGeomLoads, "Overturning Tension per Leg", "T_leg", $"{tLeg:F2}", "kip");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcGeomLoads, "Horizontal Shear per Pedestal", "Vu,ped", $"{vuPed:F3}", "kip");
+
+            // --- Tab 3: Axial, Bearing & Uplift ---
+            _dgvMcAxialUplift.Rows.Clear();
+            SingleColumnResultsUiHelper.AddGridSection(_dgvMcAxialUplift, "Pedestal Concrete Bearing");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcAxialUplift, "Pedestal Bearing Capacity", "φPn,brg", $"{bearingCap:F2}", "kip");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcAxialUplift, "Bearing D/C Ratio", "P_comp / φPn", $"{bearingDC:0.#####}",
+                bearingPass ? "PASS" : "FAIL",
+                bearingPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+
+            SingleColumnResultsUiHelper.AddGridSection(_dgvMcAxialUplift, "Longitudinal Reinforcement & Axial Compression");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcAxialUplift, "Minimum Reinforcement Area", "As,min", $"{asMin:F3}", "in²");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcAxialUplift, "Provided Longitudinal Steel", "As,prov", $"{AsProv:F2}",
+                asMinPass ? "in² — PASS" : "in² — FAIL",
+                asMinPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcAxialUplift, "Design Axial Compression Capacity", "φPn", $"{phiPn:F2}", "kip");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcAxialUplift, "Axial Compression D/C Ratio", "P_comp / φPn", $"{axialDC:0.#####}",
+                axialPass ? "PASS" : "FAIL",
+                axialPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+
+            SingleColumnResultsUiHelper.AddGridSection(_dgvMcAxialUplift, "Pedestal Uplift Tension");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcAxialUplift, "Overturning Tension Demand", "T_leg", $"{tLeg:F2}", "kip");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcAxialUplift, "Design Tensile Capacity", "φTn", $"{phiTn:F2}", "kip");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcAxialUplift, "Uplift Tension D/C Ratio", "T_leg / φTn", $"{upliftDC:0.#####}",
+                upliftPass ? "PASS" : "FAIL",
+                upliftPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+
+            // --- Tab 4: P-M, Shear & Development ---
+            _dgvMcPmDev.Rows.Clear();
+            SingleColumnResultsUiHelper.AddGridSection(_dgvMcPmDev, "Balanced Section P-M Flexural Check");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcPmDev, "Balanced Neutral Axis Depth", "cb", $"{cbVal:F2}", "in");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcPmDev, "Balanced Compression Block Depth", "ab", $"{abVal:F2}", "in");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcPmDev, "Balanced Steel Area", "Asb", $"{asbVal:F2}", "in²");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcPmDev, "Nominal Balanced Moment", "Mnb", $"{mnbVal:F1}", "kip-ft");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcPmDev, "Design Balanced Moment", "φMnb", $"{phiMnb:F1}", "kip-ft");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcPmDev, "Applied Pedestal Moment", "Mu,ped", $"{pedMu:F2}", "kip-ft");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcPmDev, "P-M Flexural D/C Ratio", "Mu,ped / φMnb", $"{pmDC:0.#####}",
+                pmPass ? "PASS" : "FAIL",
+                pmPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+
+            SingleColumnResultsUiHelper.AddGridSection(_dgvMcPmDev, "Shear Ties & Footing Development Length");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcPmDev, "Horizontal Shear per Pedestal", "Vu,ped", $"{vuPed:F3}", "kip");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcPmDev, "Maximum Tie Spacing", "s_max", $"{tieSpacing:F1}", "in");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcPmDev, "Required Development Length", "ld", $"{ld:F2}", "in");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcPmDev, "Provided Development Length", "l_prov", $"{lProv:F2}", "in");
+            SingleColumnResultsUiHelper.AddGridRow(_dgvMcPmDev, "Development Length D/C Ratio", "ld / l_prov", $"{footingDC:0.#####}",
+                devPass ? "PASS" : "FAIL",
+                devPass ? SingleColumnResultsUiHelper.StatusTone.Pass : SingleColumnResultsUiHelper.StatusTone.Fail);
+
+            ClearAllMcGridSelections();
         }
 
         private void SetRatioBox(TextBox textBox, double ratio)

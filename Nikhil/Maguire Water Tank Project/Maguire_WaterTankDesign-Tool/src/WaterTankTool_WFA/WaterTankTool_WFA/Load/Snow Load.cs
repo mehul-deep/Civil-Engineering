@@ -30,6 +30,11 @@ namespace WaterTankTool_WFA.Load
 
             TotalSnowLoad();
             richTextBox1.Text = NotesManager.Notes.SnowLoadNotes ?? "";
+            ModernInputFormTheme.Attach(
+                this,
+                "Snow Load Parameters",
+                "ASCE 7 ground snow load, risk category, exposure & thermal factors",
+                InputFormCategory.Snow);
         }
 
         private void FillTextBox()

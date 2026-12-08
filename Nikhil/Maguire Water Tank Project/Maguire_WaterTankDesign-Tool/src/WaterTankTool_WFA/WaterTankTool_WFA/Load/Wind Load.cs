@@ -33,6 +33,11 @@ namespace WaterTankTool_WFA.Load
             LoadInputBox();
             FillTextBox();
             FillCalculatedValue();
+            ModernInputFormTheme.Attach(
+                this,
+                "Wind Load Parameters",
+                "ASCE 7 velocity pressure, exposure category, gust & force coefficient inputs",
+                InputFormCategory.Wind);
         }
 
         private void FillTextBox()

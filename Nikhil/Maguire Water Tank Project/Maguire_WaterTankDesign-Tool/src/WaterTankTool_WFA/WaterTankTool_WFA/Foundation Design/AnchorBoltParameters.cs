@@ -26,6 +26,13 @@ namespace WaterTankTool_WFA.Foundation_Design
             comboBox1.SelectedIndex = 0; // Default
 
             this.Load += AnchorBoltParameters_Load;
+            ModernInputFormTheme.Attach(
+                this,
+                AppState.CurrentTankType == TankType.MultiColumn
+                    ? "Multi-Leg Anchor Bolt Design Parameters"
+                    : "Single-Leg Anchor Bolt Design Parameters",
+                "ACI 318-19 Chapter 17 anchorage geometry, embedment & steel strength inputs",
+                InputFormCategory.Foundation);
         }
 
         private TextBox txtPedestalSize, txtPedestalLength, txtBoltSpacing, txtBoltSpacingLength, txtWasherSize, txtDcone, txtPu, txtAb, txtNlegs;
@@ -192,17 +199,42 @@ namespace WaterTankTool_WFA.Foundation_Design
 
 
 
-            // Adjust text boxes dynamically if the buttons overlap them
-            if (infoButtonHef.Right + 5 > textBox19.Left)
+            // Dynamically guarantee >= 10px clear spacing for ALL visible left- and right-column labels & info buttons
+            Control?[] leftLabels = { label1, label2, label3, label4, label5, label6, label7, label8, label17, label18, label19, label20, infoButtonHef, lblAb, lblPedestalSize, lblBoltSpacing, lblWasherSize, lblDcone, lblPu, lblNlegs };
+            int maxLeftLabelRight = 0;
+            foreach (var c in leftLabels)
             {
-                int shift = (infoButtonHef.Right + 5) - textBox19.Left;
-                MoveControlsRight(shift, textBox1, textBox2, textBox3, textBox4, textBox5, textBox6, textBox7, textBox8, textBox17, textBox18, textBox19, comboBox1, txtAb, txtPedestalSize, lblPedestalX, txtPedestalLength, txtBoltSpacing, lblBoltSpacingX, txtBoltSpacingLength, txtWasherSize, txtDcone, txtPu, txtNlegs);
+                if (c != null && c.Visible && c.Right > maxLeftLabelRight)
+                    maxLeftLabelRight = c.Right;
             }
-            if (infoButtonEdge.Right + 5 > textBox14.Left)
+            if (maxLeftLabelRight + 10 > textBox1.Left)
             {
-                int shift = (infoButtonEdge.Right + 5) - textBox14.Left;
+                int shiftL = (maxLeftLabelRight + 10) - textBox1.Left;
+                MoveControlsRight(shiftL, textBox1, textBox2, textBox3, textBox4, textBox5, textBox6, textBox7, textBox8, textBox17, textBox18, textBox19, comboBox1, txtAb, txtPedestalSize, lblPedestalX, txtPedestalLength, txtBoltSpacing, lblBoltSpacingX, txtBoltSpacingLength, txtWasherSize, txtDcone, txtPu, txtNlegs);
+
+                // If left inputs crowd the right column labels/diagrams, shift right side cleanly too
+                int leftInputsMaxRight = Math.Max(comboBox1.Visible ? comboBox1.Right : textBox1.Right, txtPedestalLength != null ? txtPedestalLength.Right : textBox1.Right);
+                if (leftInputsMaxRight + 16 > label9.Left)
+                {
+                    int shiftR = (leftInputsMaxRight + 16) - label9.Left;
+                    MoveControlsRight(shiftR, label9, label10, label12, label13, label14, infoButtonEdge, textBox9, textBox10, textBox12, textBox13, textBox14, pic4, lblDbTop, lblTotalNumberDisplay, pic5, lblNoteBox, lblHefTop);
+                    groupBox1.Width += shiftR;
+                    this.Width += shiftR;
+                }
+            }
+
+            Control?[] rightLabels = { label9, label10, label12, label13, label14, infoButtonEdge };
+            int maxRightLabelRight = 0;
+            foreach (var c in rightLabels)
+            {
+                if (c != null && c.Visible && c.Right > maxRightLabelRight)
+                    maxRightLabelRight = c.Right;
+            }
+            if (maxRightLabelRight + 10 > textBox9.Left)
+            {
+                int shift = (maxRightLabelRight + 10) - textBox9.Left;
                 MoveControlsRight(shift, textBox10, textBox12, textBox13, textBox14, textBox9);
-                
+
                 // Expand the GroupBox and Form so the textboxes don't get cut off on the right
                 groupBox1.Width += shift;
                 this.Width += shift;
@@ -238,14 +270,14 @@ namespace WaterTankTool_WFA.Foundation_Design
                 txtAb = new TextBox { Location = textBox3.Location, Size = textBox3.Size, ReadOnly = true, BackColor = SystemColors.Control };
 
                 lblPedestalSize = new Label { Text = "Pedestal Size (B x L) (in)", Location = label4.Location, AutoSize = true };
-                txtPedestalSize = new TextBox { Location = textBox4.Location, Size = new Size(40, textBox4.Height) };
-                lblPedestalX = new Label { Text = "x", Location = new Point(textBox4.Left + 41, textBox4.Top + 3), AutoSize = true };
-                txtPedestalLength = new TextBox { Location = new Point(textBox4.Left + 52, textBox4.Top), Size = new Size(40, textBox4.Height) };
+                txtPedestalSize = new TextBox { Location = textBox4.Location, Size = new Size(44, textBox4.Height) };
+                lblPedestalX = new Label { Text = "×", Location = new Point(textBox4.Left + 46, textBox4.Top), Size = new Size(18, textBox4.Height), AutoSize = false, TextAlign = ContentAlignment.MiddleCenter };
+                txtPedestalLength = new TextBox { Location = new Point(textBox4.Left + 66, textBox4.Top), Size = new Size(44, textBox4.Height) };
 
                 lblBoltSpacing = new Label { Text = "Bolt Spacing (b x l) (in)", Location = label5.Location, AutoSize = true };
-                txtBoltSpacing = new TextBox { Location = textBox5.Location, Size = new Size(40, textBox5.Height) };
-                lblBoltSpacingX = new Label { Text = "x", Location = new Point(textBox5.Left + 41, textBox5.Top + 3), AutoSize = true };
-                txtBoltSpacingLength = new TextBox { Location = new Point(textBox5.Left + 52, textBox5.Top), Size = new Size(40, textBox5.Height) };
+                txtBoltSpacing = new TextBox { Location = textBox5.Location, Size = new Size(44, textBox5.Height) };
+                lblBoltSpacingX = new Label { Text = "×", Location = new Point(textBox5.Left + 46, textBox5.Top), Size = new Size(18, textBox5.Height), AutoSize = false, TextAlign = ContentAlignment.MiddleCenter };
+                txtBoltSpacingLength = new TextBox { Location = new Point(textBox5.Left + 66, textBox5.Top), Size = new Size(44, textBox5.Height) };
 
                 lblWasherSize = new Label { Text = "Washer Plate Size (in)", Location = label6.Location, AutoSize = true };
                 txtWasherSize = new TextBox { Location = textBox6.Location, Size = textBox6.Size };

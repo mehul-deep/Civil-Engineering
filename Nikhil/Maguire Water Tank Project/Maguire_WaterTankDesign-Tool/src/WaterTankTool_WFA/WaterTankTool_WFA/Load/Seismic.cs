@@ -28,6 +28,11 @@ namespace WaterTankTool_WFA.Load
             richTextBox1.Text = NotesManager.Notes.SeismicLoadNotes ?? "";
 
             ShowInputField();
+            ModernInputFormTheme.Attach(
+                this,
+                "Seismic Load Parameters",
+                "AWWA D100 / ASCE 7 spectral acceleration, site class & response modification inputs",
+                InputFormCategory.Seismic);
         }
 
         private void label1_Click(object sender, EventArgs e)

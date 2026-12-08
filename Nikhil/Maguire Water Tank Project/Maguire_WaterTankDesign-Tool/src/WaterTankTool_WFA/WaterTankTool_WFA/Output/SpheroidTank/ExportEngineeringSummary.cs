@@ -680,6 +680,61 @@ namespace WaterTankTool_WFA.Output.SpheroidTank
                 row = AddDataRow(ws, row, "Horizontal Hoop Rings Detailing", $"{hoopCount} {hoopBarLbl} EF ({hoopTotalRings} rings) @ {sHoopActualIn:F2}\" ({ashProv1Ft:F3} in²/ft)", "Dev. Length ld,v / ld,h / Footing Avail", $"{ldVertIn:F2}\" / {ldHoopIn:F2}\" / {lAvailFootingIn:F1}\" ({(anchorPass ? "PASS" : "FAIL")})");
                 row = AddDataRow(ws, row, "Class B Lap Splice Vert / Hoop (in)", $"V: {lspVertCalc:F2}\" (Adopt {lspVertAdopt:F0}\") / H: {lspHoopCalc:F2}\" (Adopt {lspHoopAdopt:F0}\")", "Ring Wall Design Status", rwAllPass ? "PASS / OK" : "CHECK RING WALL");
                 row++;
+
+                // Single-Column Only: Section 6 (Annular Concrete Footing — footingsingleleg.pdf, ACI 318-19 Steps 1-9)
+                row = AddSectionHeader(ws, row, $"{nextSection++}. ANNULAR CONCRETE FOOTING DESIGN (ACI 318-19 - SINGLE-LEG)");
+                var scFtEq = new SingleColumnFootingEquations();
+                bool hasScFt = footing != null && (footing.ScSchemaVersion ?? 0) >= 1;
+
+                double scFtPu = (hasScFt && footing!.ScPu.HasValue && footing.ScPu.Value > 0) ? footing.ScPu.Value : rwP;
+                double scFtMu = (hasScFt && footing!.ScMu.HasValue && footing.ScMu.Value > 0) ? footing.ScMu.Value : rwMu;
+                double scFtVu = (hasScFt && footing!.ScVu.HasValue && footing.ScVu.Value > 0) ? footing.ScVu.Value : rwVu;
+                double scFtBf = (hasScFt && footing!.ScRadialWidthBf.HasValue && footing.ScRadialWidthBf.Value > 0)
+                    ? footing.ScRadialWidthBf.Value
+                    : ((isFinalSchema && ringWall!.ScBf.HasValue && ringWall.ScBf.Value > 0) ? ringWall.ScBf.Value : 6.5);
+                double scFtHf = (hasScFt && footing!.ScThicknessHfFt.HasValue && footing.ScThicknessHfFt.Value > 0)
+                    ? footing.ScThicknessHfFt.Value
+                    : hfFt;
+                double scFtFc = (hasScFt && footing!.FcPrime.HasValue && footing.FcPrime.Value > 0) ? footing.FcPrime.Value : fcKsi;
+                double scFtFy = (hasScFt && footing!.Fy.HasValue && footing.Fy.Value > 0) ? footing.Fy.Value : fyKsi;
+                double scFtGammaC = (hasScFt && footing!.ScGammaC.HasValue && footing.ScGammaC.Value > 0) ? footing.ScGammaC.Value : gammaC;
+                double scFtCover = (hasScFt && footing!.ConcreteCover.HasValue && footing.ConcreteCover.Value > 0) ? footing.ConcreteCover.Value : coverIn;
+                double scFtQallow = (hasScFt && footing!.Qallow.HasValue && footing.Qallow.Value > 0) ? footing.Qallow.Value : 3.0;
+                string scFtBarLbl = (hasScFt && !string.IsNullOrWhiteSpace(footing!.ScRadialBarLabel)) ? footing.ScRadialBarLabel! : "#7";
+                double scFtBarArea = (hasScFt && footing!.ScRadialBarArea.HasValue && footing.ScRadialBarArea.Value > 0)
+                    ? footing.ScRadialBarArea.Value
+                    : scFtEq.BarAreaFromLabelIn2(scFtBarLbl);
+                int scFtRadBars = (hasScFt && footing!.ScRadialBarCount.HasValue && footing.ScRadialBarCount.Value > 0)
+                    ? footing.ScRadialBarCount.Value
+                    : scFtEq.DefaultRadialBarCountPerFace(dcl);
+                int scFtHoopBars = (hasScFt && footing!.ScHoopBarCount.HasValue && footing.ScHoopBarCount.Value > 0)
+                    ? footing.ScHoopBarCount.Value
+                    : 6;
+
+                var ftRes = scFtEq.Calculate(
+                    scFtPu, scFtMu, scFtVu,
+                    dcl, tw, hw,
+                    scFtBf, scFtHf,
+                    scFtFc, scFtFy, scFtGammaC, scFtCover, scFtQallow,
+                    scFtBarLbl, scFtBarArea, scFtRadBars, scFtHoopBars);
+
+                string ftStatus = ftRes.AllChecksPass
+                    ? "PASS / OK"
+                    : (ftRes.AllStrengthChecksPass ? "STRENGTH PASS — MIN REINF CHECK" : "CHECK FOOTING");
+
+                row = AddDataRow(ws, row, "Footing Width Bf / Thickness hf (ft)", $"{ftRes.BfFt:F2} ft / {ftRes.HfFt:F2} ft ({ftRes.HfIn:F0} in)", "Wall Radii Rcl / Ri / Ro (ft)", $"{ftRes.RclFt:F2} / {ftRes.RiFt:F2} / {ftRes.RoFt:F2}");
+                row = AddDataRow(ws, row, "Footing Radii Rfi / Rfo (ft)", $"{ftRes.RfiFt:F2} / {ftRes.RfoFt:F2}", "Cantilever Projection Lc (ft / in)", $"{ftRes.LcFt:F2} ft ({ftRes.LcIn:F1} in)");
+                row = AddDataRow(ws, row, "Bearing Area Af / Volume Vf", $"{ftRes.AfFt2:F2} ft² / {ftRes.VfFt3:N2} ft³", "Ring-Wall Self-Wt W_rw / 1.2W (kip)", $"{ftRes.WRingWallKips:F2} / {ftRes.FactoredWRingWallKips:F2}");
+                row = AddDataRow(ws, row, "Total Factored Load Pu,total (kip)", Math.Round(ftRes.PuTotalKips, 2), "Annular Moment of Inertia If (ft⁴)", Math.Round(ftRes.IfFt4, 2));
+                row = AddDataRow(ws, row, "Avg / Moment Soil Press qu,avg / qM (ksf)", $"{ftRes.QuAvgKsf:F3} / {ftRes.QmKsf:F3}", "Max / Min Soil Pressure qu (ksf)", $"{ftRes.QuMaxKsf:F3} / {ftRes.QuMinKsf:F3} ({(ftRes.FullSoilContact ? "FULL CONTACT" : "UPLIFT")})");
+                row = AddDataRow(ws, row, "Effective Depth d (in / ft)", $"{ftRes.DIn:F2} in ({ftRes.DFt:F3} ft)", "Rebar Layout (Top & Bottom)", $"{ftRes.RadialBarCountPerFace} {ftRes.BarLabel} rad/face, {ftRes.HoopBarCountPerLevel} {ftRes.BarLabel} hoop/lvl");
+                row = AddDataRow(ws, row, "Radial Moments Mu,i / Mu,o (k-ft/ft)", $"{ftRes.MuInnerKipFtPerFt:F3} / {ftRes.MuOuterKipFtPerFt:F3} (Gov: {ftRes.MuRadialGovKipFtPerFt:F3})", "Outer-Face Spacing so / As,prov", $"{ftRes.OuterBarSpacingIn:F3} in / {ftRes.AsProvIn2PerFt:F3} in²/ft");
+                row = AddDataRow(ws, row, "Flexure Block a / Mn / φMn (k-ft/ft)", $"a={ftRes.CompBlockAIn:F3}\" | {ftRes.MnKipFtPerFt:F2} / {ftRes.PhiMnKipFtPerFt:F2}", "Radial Flexure DCR", $"{ftRes.FlexureDcr * 100.0:F2}% ({(ftRes.FlexurePass ? "PASS" : "FAIL")})");
+                row = AddDataRow(ws, row, "1-Way Shear Vu,d / Face Vu,o (kip/ft)", $"{ftRes.VuOneWayAtDKipPerFt:F2} / {ftRes.VuOneWayFaceKipPerFt:F2}", "1-Way Cap. Vc / φVc & DCR", $"{ftRes.VcOneWayKipPerFt:F2} / {ftRes.PhiVcOneWayKipPerFt:F2} ({ftRes.OneWayDcrFace * 100.0:F2}% {(ftRes.OneWayPass ? "PASS" : "FAIL")})");
+                row = AddDataRow(ws, row, "2-Way Crit. Radii Rci / Rco (ft)", $"{ftRes.RciFt:F3} / {ftRes.RcoFt:F3} (d/2 = {ftRes.HalfDIn:F2}\")", "2-Way Perimeter bo / Area Ac", $"{ftRes.BoFt:F2} ft ({ftRes.BoIn:N2}\") / {ftRes.AcFt2:F2} ft²");
+                row = AddDataRow(ws, row, "2-Way P_soil / Demand Vu (kip)", $"{ftRes.PSoilInsideKips:N2} / {ftRes.VuTwoWayKips:N2}", "2-Way Cap. Vc / φVc & DCR", $"{ftRes.VcTwoWayKips:N2} / {ftRes.PhiVcTwoWayKips:N2} ({ftRes.TwoWayDcr * 100.0:F2}% {(ftRes.TwoWayPass ? "PASS" : "FAIL")})");
+                row = AddDataRow(ws, row, "ACI Min Steel As,min vs As,prov (in²/ft)", $"{ftRes.AsMinIn2PerFt:F4} vs {ftRes.AsProvIn2PerFt:F3} ({(ftRes.MinReinfPass ? "PASS" : "DEFICIENT")})", "Min Steel s_max / Req. Radial Bars", $"{ftRes.MaxSpacingSmaxIn:F2} in / {ftRes.RequiredRadialBarsPerFace} {ftRes.BarLabel}/face — {ftStatus}");
+                row++;
             }
 
             // Material & Geotechnical Properties

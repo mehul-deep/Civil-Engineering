@@ -23,6 +23,11 @@ namespace WaterTankTool_WFA
             GetTanksJsonData();
             _waterTankForm = waterTankForm;
             InitializeComponent();
+            ModernInputFormTheme.Attach(
+                this,
+                "Standard Tank Capacity Catalog",
+                "Select a Maguire standard capacity template to load baseline geometry",
+                InputFormCategory.Model);
         }
 
         private void GetTanksJsonData()

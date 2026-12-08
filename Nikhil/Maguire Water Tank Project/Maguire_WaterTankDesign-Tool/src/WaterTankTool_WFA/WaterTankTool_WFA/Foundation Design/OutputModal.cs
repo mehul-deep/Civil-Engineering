@@ -16,6 +16,15 @@ namespace WaterTankTool_WFA.Foundation_Design
         public OutputModal()
         {
             InitializeComponent();
+            if (AppState.CurrentTankType == TankType.MultiColumn)
+            {
+                label3.Text = "Pedestal";
+            }
+            ModernInputFormTheme.Attach(
+                this,
+                "Foundation Analysis Results",
+                "Select a foundation component below to inspect its detailed calculation report",
+                InputFormCategory.Results);
         }
 
         private void button1_Click(object sender, EventArgs e)
@@ -38,15 +47,8 @@ namespace WaterTankTool_WFA.Foundation_Design
 
         private void button4_Click(object sender, EventArgs e)
         {
-            if (AppState.CurrentTankType == TankType.MultiColumn)
-            {
-                FootingProperties footingProperties = new FootingProperties();
-                footingProperties.ShowDialog();
-            }
-            else
-            {
-                MessageBox.Show("Footing Analysis for Single-Leg is integrated into Ring Wall.", "Information", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            }
+            FootingProperties footingProperties = new FootingProperties();
+            footingProperties.ShowDialog();
         }
     }
 }

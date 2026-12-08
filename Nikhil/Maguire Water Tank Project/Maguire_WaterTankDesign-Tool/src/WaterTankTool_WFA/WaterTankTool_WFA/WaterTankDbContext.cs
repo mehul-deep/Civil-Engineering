@@ -306,12 +306,20 @@ public class WaterTankDbContext : DbContext
                 );";
                 try { command.ExecuteNonQuery(); } catch { }
 
-                string[] footingCols = new string[] { "PedestalHeightHp", "FcPrime", "Fy", "AlphaS", "DowelDiameter" };
+                string[] footingCols = new string[]
+                {
+                    "PedestalHeightHp", "FcPrime", "Fy", "AlphaS", "DowelDiameter",
+                    "ScPu", "ScMu", "ScVu", "ScRadialWidthBf", "ScThicknessHfFt", "ScGammaC",
+                    "ScRadialBarLabel", "ScRadialBarArea", "ScRadialBarCount", "ScHoopBarCount", "ScSchemaVersion"
+                };
                 foreach (var col in footingCols)
                 {
                     try
                     {
-                        command.CommandText = $"ALTER TABLE FootingEntity ADD COLUMN {col} REAL NULL;";
+                        string sqlType = (col == "ScRadialBarLabel")
+                            ? "TEXT"
+                            : ((col == "ScRadialBarCount" || col == "ScHoopBarCount" || col == "ScSchemaVersion") ? "INTEGER" : "REAL");
+                        command.CommandText = $"ALTER TABLE FootingEntity ADD COLUMN {col} {sqlType} NULL;";
                         command.ExecuteNonQuery();
                     }
                     catch { }
@@ -363,12 +371,20 @@ public class WaterTankDbContext : DbContext
                 );";
                 try { command.ExecuteNonQuery(); } catch { }
 
-                string[] footingCols = new string[] { "PedestalHeightHp", "FcPrime", "Fy", "AlphaS", "DowelDiameter" };
+                string[] footingCols = new string[]
+                {
+                    "PedestalHeightHp", "FcPrime", "Fy", "AlphaS", "DowelDiameter",
+                    "ScPu", "ScMu", "ScVu", "ScRadialWidthBf", "ScThicknessHfFt", "ScGammaC",
+                    "ScRadialBarLabel", "ScRadialBarArea", "ScRadialBarCount", "ScHoopBarCount", "ScSchemaVersion"
+                };
                 foreach (var col in footingCols)
                 {
                     try
                     {
-                        command.CommandText = $"ALTER TABLE FootingEntity ADD COLUMN {col} REAL NULL;";
+                        string sqlType = (col == "ScRadialBarLabel")
+                            ? "TEXT"
+                            : ((col == "ScRadialBarCount" || col == "ScHoopBarCount" || col == "ScSchemaVersion") ? "INTEGER" : "REAL");
+                        command.CommandText = $"ALTER TABLE FootingEntity ADD COLUMN {col} {sqlType} NULL;";
                         command.ExecuteNonQuery();
                     }
                     catch { }

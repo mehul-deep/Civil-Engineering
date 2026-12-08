@@ -28,6 +28,11 @@ namespace WaterTankTool_WFA.Solver
         {
 
             InitializeComponent();
+            ModernInputFormTheme.Attach(
+                this,
+                "Tank Structural Design Table",
+                "Segment-by-segment weight, wind, seismic & governing stress summary",
+                InputFormCategory.Results);
 
             _context = WaterTankDbContext.GetInstance();
 

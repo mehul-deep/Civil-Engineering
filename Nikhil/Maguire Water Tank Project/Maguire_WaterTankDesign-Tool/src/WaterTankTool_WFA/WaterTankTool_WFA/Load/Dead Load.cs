@@ -30,6 +30,11 @@ namespace WaterTankTool_WFA.Load
                 textBox2.Text = existingData.Miscellaneous_Load.ToString();
             }
             richTextBox1.Text = NotesManager.Notes.DeadLoadNotes ?? "";
+            ModernInputFormTheme.Attach(
+                this,
+                "Dead Load Parameters",
+                "Self-weight & miscellaneous permanent dead load inputs",
+                InputFormCategory.Gravity);
         }
 
         private void richTextBox1_TextChanged(object sender, EventArgs e)

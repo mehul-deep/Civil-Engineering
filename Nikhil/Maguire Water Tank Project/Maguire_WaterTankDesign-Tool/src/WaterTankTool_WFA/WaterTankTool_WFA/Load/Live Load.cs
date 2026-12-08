@@ -36,6 +36,11 @@ namespace WaterTankTool_WFA.Load
             }
 
             richTextBox1.Text = NotesManager.Notes.LiveLoadNotes ?? "";
+            ModernInputFormTheme.Attach(
+                this,
+                "Live Load Parameters",
+                "Roof live load & tributary area parameters",
+                InputFormCategory.Gravity);
         }
 
         private void button1_Click(object sender, EventArgs e)

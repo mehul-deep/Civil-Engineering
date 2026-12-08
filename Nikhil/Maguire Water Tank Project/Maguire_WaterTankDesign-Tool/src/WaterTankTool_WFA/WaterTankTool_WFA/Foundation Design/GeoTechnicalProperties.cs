@@ -15,6 +15,11 @@ namespace WaterTankTool_WFA.Foundation_Design
         public GeoTechnicalProperties()
         {
             InitializeComponent();
+            ModernInputFormTheme.Attach(
+                this,
+                "Geotechnical & Soil Properties",
+                "Allowable soil bearing capacity, unit weight & lateral earth pressure inputs",
+                InputFormCategory.Foundation);
         }
     }
 }

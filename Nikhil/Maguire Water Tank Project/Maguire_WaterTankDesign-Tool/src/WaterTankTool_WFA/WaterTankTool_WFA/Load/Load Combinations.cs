@@ -47,6 +47,11 @@ namespace WaterTankTool_WFA.Load
         public Load_Combinations()
         {
             InitializeComponent();
+            ModernInputFormTheme.Attach(
+                this,
+                "Load Combinations Matrix",
+                "ASCE 7 / AWWA D100 factored & service load combinations (P, M & governing reactions)",
+                InputFormCategory.Gravity);
             _context = WaterTankDbContext.GetInstance();
 
             // Setup columns first

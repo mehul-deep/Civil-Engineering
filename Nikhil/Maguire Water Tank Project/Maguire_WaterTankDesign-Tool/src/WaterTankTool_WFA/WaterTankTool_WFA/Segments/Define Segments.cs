@@ -30,6 +30,11 @@ namespace WaterTankTool_WFA
 
             _context = context;
             LoadData();
+            ModernInputFormTheme.Attach(
+                this,
+                "Tank Segments Manager",
+                "Add, edit, or reorder cylindrical, conical, column & riser tank segments",
+                InputFormCategory.Model);
         }
 
         private void LoadData()

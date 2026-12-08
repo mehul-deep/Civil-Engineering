@@ -34,6 +34,11 @@ namespace WaterTankTool_WFA
 
             _waterTankForm = waterTankForm;
             MaterialListView();
+            ModernInputFormTheme.Attach(
+                this,
+                "Structural Materials Library",
+                "Define and manage ASTM steel grades assigned to tank segments",
+                InputFormCategory.Material);
 
         }
 

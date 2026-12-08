@@ -15,6 +15,11 @@ namespace WaterTankTool_WFA.Foundation_Design
         public AnchorBoltSelectionForm()
         {
             InitializeComponent();
+            ModernInputFormTheme.Attach(
+                this,
+                "Anchor Bolt Configuration",
+                "Select the anchor bolt anchorage type for your foundation design",
+                InputFormCategory.Foundation);
         }
 
         private void InitializeComponent()

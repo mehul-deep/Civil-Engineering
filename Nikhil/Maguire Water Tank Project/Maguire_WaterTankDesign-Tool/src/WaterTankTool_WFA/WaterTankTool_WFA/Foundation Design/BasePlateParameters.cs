@@ -28,6 +28,13 @@ namespace WaterTankTool_WFA.Foundation_Design
             _context = WaterTankDbContext.GetInstance();
 
             this.Load += BasePlateParameters_Load;
+            ModernInputFormTheme.Attach(
+                this,
+                AppState.CurrentTankType == TankType.MultiColumn
+                    ? "Multi-Leg Base Plate Parameters"
+                    : "Single-Leg Base Plate Parameters",
+                "Steel base plate geometry, bearing dimensions & bolt-hole layout",
+                InputFormCategory.Foundation);
             textBox1.TextChanged += UpdateDerivedRadii;
             textBox16.TextChanged += UpdateDerivedRadii;
             textBox6.TextChanged += UpdateDerivedBolts;
@@ -67,16 +74,29 @@ namespace WaterTankTool_WFA.Foundation_Design
 
                 // Re-position Right Column items to remove empty gaps and align with Left Column
                 label8.Location = new Point(270, 32);
-                textBox7.Location = new Point(410, 29);
+                textBox7.Location = new Point(472, 29);
 
                 label14.Location = new Point(270, 65);
-                textBox14.Location = new Point(410, 62);
+                textBox14.Location = new Point(472, 62);
 
                 label15.Location = new Point(270, 98);
-                textBox15.Location = new Point(410, 95);
+                textBox15.Location = new Point(472, 95);
 
                 label17.Location = new Point(270, 131);
-                textBox17.Location = new Point(410, 128);
+                textBox17.Location = new Point(472, 128);
+            }
+
+            // Ensure clean non-overlapping column spacing for BOTH Single-Leg and Multi-Leg
+            groupBox1.Size = new Size(598, 310);
+            foreach (var tb in new[] { textBox1, textBox2, textBox3, textBox4, textBox5, textBox11, textBox12, textBox16 })
+            {
+                tb.Left = 152;
+                tb.Width = 98;
+            }
+            foreach (var tb in new[] { textBox6, textBox7, textBox8, textBox9, textBox10, textBox14, textBox15, textBox17 })
+            {
+                tb.Left = 472;
+                tb.Width = 106;
             }
         }
 
@@ -361,16 +381,16 @@ namespace WaterTankTool_WFA.Foundation_Design
         {
             GroupBox groupBoxBoltDiagram = new GroupBox
             {
-                Location = new Point(8, 330),
-                Size = new Size(345, 240),
+                Location = new Point(12, 328),
+                Size = new Size(346, 252),
                 Text = "Base Plate Geometry & Bolt Arrangement Preview"
             };
 
             _picBoltDiagram = new PictureBox
             {
-                Location = new Point(5, 15),
-                Size = new Size(335, 220),
-                BackColor = Color.Transparent
+                Location = new Point(6, 24),
+                Size = new Size(334, 222),
+                BackColor = Color.White
             };
             _picBoltDiagram.Paint += PicBoltDiagram_Paint;
 
@@ -382,21 +402,22 @@ namespace WaterTankTool_WFA.Foundation_Design
             textBox1.TextChanged += (s, e) => _picBoltDiagram.Invalidate();
             textBox2.TextChanged += (s, e) => _picBoltDiagram.Invalidate();
             textBox3.TextChanged += (s, e) => _picBoltDiagram.Invalidate();
+            textBox7.TextChanged += (s, e) => _picBoltDiagram.Invalidate();
             textBox9.TextChanged += (s, e) => _picBoltDiagram.Invalidate();
             textBox16.TextChanged += (s, e) => _picBoltDiagram.Invalidate();
 
             GroupBox groupBoxPic99 = new GroupBox
             {
-                Location = new Point(358, 330),
-                Size = new Size(250, 240),
+                Location = new Point(366, 328),
+                Size = new Size(244, 252),
                 Text = "Base Plate Details"
             };
 
             _pic99 = new PictureBox
             {
-                Location = new Point(5, 15),
-                Size = new Size(240, 220),
-                BackColor = Color.Transparent
+                Location = new Point(6, 24),
+                Size = new Size(232, 222),
+                BackColor = Color.White
             };
 
             string pic99Path = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Images", "Pic 99.png");
@@ -409,6 +430,13 @@ namespace WaterTankTool_WFA.Foundation_Design
 
             groupBoxPic99.Controls.Add(_pic99);
             this.Controls.Add(groupBoxPic99);
+
+            // Ensure crisp spacing below taller preview cards
+            this.ClientSize = new Size(624, 634);
+            button2.Location = new Point(440, 592);
+            button2.Size = new Size(80, 28);
+            button1.Location = new Point(530, 592);
+            button1.Size = new Size(80, 28);
         }
 
         private void PicBoltDiagram_Paint(object? sender, PaintEventArgs e)
@@ -417,39 +445,40 @@ namespace WaterTankTool_WFA.Foundation_Design
             {
                 Graphics gMulti = e.Graphics;
                 gMulti.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                gMulti.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
 
-                float cxMulti = 105f;
-                float cyMulti = 105f;
-                float halfP = 85f; // Pedestal half-size
-                float halfB = 65f; // Base plate half-size
-                float halfPipe = 35f; // Pipe column half-size
+                float cxMulti = 94f;
+                float cyMulti = 108f;
+                float halfP = 76f;    // Pedestal half-size
+                float halfB = 58f;    // Base plate half-size
+                float halfPipe = 31f; // Pipe column half-size
 
                 // Draw Pedestal (Gray/Concrete)
-                using (Brush bPed = new SolidBrush(Color.FromArgb(50, 150, 150, 150)))
+                using (Brush bPed = new SolidBrush(Color.FromArgb(45, 148, 163, 184)))
                 {
                     gMulti.FillRectangle(bPed, cxMulti - halfP, cyMulti - halfP, 2 * halfP, 2 * halfP);
                 }
-                using (Pen pPed = new Pen(Color.DimGray, 2f))
+                using (Pen pPed = new Pen(Color.DimGray, 1.8f))
                 {
                     gMulti.DrawRectangle(pPed, cxMulti - halfP, cyMulti - halfP, 2 * halfP, 2 * halfP);
                 }
 
                 // Draw Base Plate (Blue/Steel - Circular)
-                using (Brush bPlate = new SolidBrush(Color.FromArgb(80, 70, 130, 180)))
+                using (Brush bPlate = new SolidBrush(Color.FromArgb(75, 70, 130, 180)))
                 {
                     gMulti.FillEllipse(bPlate, cxMulti - halfB, cyMulti - halfB, 2 * halfB, 2 * halfB);
                 }
-                using (Pen pPlate = new Pen(Color.Navy, 2.2f))
+                using (Pen pPlate = new Pen(Color.Navy, 2.0f))
                 {
                     gMulti.DrawEllipse(pPlate, cxMulti - halfB, cyMulti - halfB, 2 * halfB, 2 * halfB);
                 }
 
                 // Draw Pipe Column (Center Circle)
-                using (Brush bPipe = new SolidBrush(Color.LightGray))
+                using (Brush bPipe = new SolidBrush(Color.FromArgb(226, 232, 240)))
                 {
                     gMulti.FillEllipse(bPipe, cxMulti - halfPipe, cyMulti - halfPipe, 2 * halfPipe, 2 * halfPipe);
                 }
-                using (Pen pPipe = new Pen(Color.DarkSlateGray, 2f))
+                using (Pen pPipe = new Pen(Color.DarkSlateGray, 1.8f))
                 {
                     gMulti.DrawEllipse(pPipe, cxMulti - halfPipe, cyMulti - halfPipe, 2 * halfPipe, 2 * halfPipe);
                 }
@@ -459,65 +488,77 @@ namespace WaterTankTool_WFA.Foundation_Design
                 int.TryParse(textBox17.Text.Trim(), out nbMulti);
                 if (nbMulti <= 0) nbMulti = 4;
 
-                float boltOffset = 52f; // Bolt circle radius for multi-column
+                float boltOffset = 44f; // Bolt circle radius for multi-column
                 PointF[] boltPositions = new PointF[nbMulti];
                 for (int i = 0; i < nbMulti; i++)
                 {
-                    double angle = 2 * Math.PI * i / nbMulti + Math.PI / 4.0;
+                    double angle = 2 * Math.PI * i / nbMulti - Math.PI / 4.0;
                     boltPositions[i] = new PointF((float)(cxMulti + boltOffset * Math.Cos(angle)), (float)(cyMulti + boltOffset * Math.Sin(angle)));
                 }
 
                 using (Brush bBolt = new SolidBrush(Color.Crimson))
-                using (Pen pBolt = new Pen(Color.Black, 1.2f))
+                using (Pen pBolt = new Pen(Color.Black, 1.1f))
                 {
                     foreach (var pt in boltPositions)
                     {
-                        gMulti.FillEllipse(bBolt, pt.X - 5f, pt.Y - 5f, 10f, 10f);
-                        gMulti.DrawEllipse(pBolt, pt.X - 5f, pt.Y - 5f, 10f, 10f);
+                        gMulti.FillEllipse(bBolt, pt.X - 4.5f, pt.Y - 4.5f, 9f, 9f);
+                        gMulti.DrawEllipse(pBolt, pt.X - 4.5f, pt.Y - 4.5f, 9f, 9f);
                     }
                 }
 
-                // Annotations & CAD Dimension Lines (matching Page 1 of PDF)
-                using (Pen pDim = new Pen(Color.Black, 1.3f))
+                // Annotations & CAD Dimension Lines (cleanly fit inside 334x222 preview)
+                using (Pen pDim = new Pen(Color.FromArgb(30, 41, 59), 1.25f))
                 using (Pen pCenter = new Pen(Color.DarkSlateGray, 1f) { DashStyle = System.Drawing.Drawing2D.DashStyle.Dash })
-                using (Font fBold = new Font("Segoe UI", 8.5f, FontStyle.Bold))
+                using (Font fBold = new Font("Segoe UI", 8.25f, FontStyle.Bold))
+                using (Font fSmall = new Font("Segoe UI", 7.75f, FontStyle.Bold))
                 using (Brush bText = new SolidBrush(Color.DarkBlue))
                 using (Brush bTextRed = new SolidBrush(Color.Crimson))
                 using (Brush bTextGray = new SolidBrush(Color.DimGray))
                 {
                     // Centerline dashed crosses
-                    gMulti.DrawLine(pCenter, cxMulti - halfP - 10f, cyMulti, cxMulti + halfP + 10f, cyMulti);
-                    gMulti.DrawLine(pCenter, cxMulti, cyMulti - halfP - 10f, cxMulti, cyMulti + halfP + 10f);
+                    gMulti.DrawLine(pCenter, cxMulti - halfP - 8f, cyMulti, cxMulti + halfP + 8f, cyMulti);
+                    gMulti.DrawLine(pCenter, cxMulti, cyMulti - halfP - 8f, cxMulti, cyMulti + halfP + 8f);
 
                     // Top Horizontal Dimension Line (Outer Diameter Do)
-                    float topDimY = cyMulti - halfB - 10f;
+                    float topDimY = cyMulti - halfP - 12f;
                     gMulti.DrawLine(pDim, cxMulti - halfB, topDimY, cxMulti + halfB, topDimY);
-                    gMulti.DrawLine(pDim, cxMulti - halfB, topDimY - 4f, cxMulti - halfB, topDimY + 4f);
-                    gMulti.DrawLine(pDim, cxMulti + halfB, topDimY - 4f, cxMulti + halfB, topDimY + 4f);
+                    gMulti.DrawLine(pDim, cxMulti - halfB, topDimY - 3.5f, cxMulti - halfB, topDimY + 3.5f);
+                    gMulti.DrawLine(pDim, cxMulti + halfB, topDimY - 3.5f, cxMulti + halfB, topDimY + 3.5f);
                     string doVal = textBox2.Text.Trim();
-                    gMulti.DrawString(string.IsNullOrEmpty(doVal) ? "Do" : $"Do = {doVal}\"", fBold, bText, cxMulti - 25f, topDimY - 16f);
+                    string doLabel = string.IsNullOrEmpty(doVal) ? "Do" : $"Do = {doVal}\"";
+                    SizeF doSz = gMulti.MeasureString(doLabel, fBold);
+                    gMulti.DrawString(doLabel, fBold, bText, cxMulti - doSz.Width / 2f, topDimY - 15f);
 
                     // Left Vertical Dimension Line (Pedestal P)
-                    float leftDimX = cxMulti - halfP - 10f;
+                    float leftDimX = cxMulti - halfP - 9f;
                     gMulti.DrawLine(pDim, leftDimX, cyMulti - halfP, leftDimX, cyMulti + halfP);
-                    gMulti.DrawLine(pDim, leftDimX - 4f, cyMulti - halfP, leftDimX + 4f, cyMulti - halfP);
-                    gMulti.DrawLine(pDim, leftDimX - 4f, cyMulti + halfP, leftDimX + 4f, cyMulti + halfP);
-                    gMulti.DrawString("P", fBold, bTextGray, 5f, cyMulti - 8f);
+                    gMulti.DrawLine(pDim, leftDimX - 3.5f, cyMulti - halfP, leftDimX + 3.5f, cyMulti - halfP);
+                    gMulti.DrawLine(pDim, leftDimX - 3.5f, cyMulti + halfP, leftDimX + 3.5f, cyMulti + halfP);
+                    gMulti.DrawString("P", fBold, bTextGray, 1f, cyMulti - 7f);
 
-                    // Center Pipe Column Label
+                    // Center Pipe Column Label (centered cleanly inside pipe circle)
                     string dVal = textBox1.Text.Trim();
-                    string pipeText = string.IsNullOrEmpty(dVal) ? "PIPE D" : $"PIPE D={dVal}\"";
-                    gMulti.DrawString(pipeText, fBold, bText, cxMulti - 42f, cyMulti - 8f);
+                    string pipeText = string.IsNullOrEmpty(dVal) ? "PIPE D" : $"D={dVal}\"";
+                    SizeF pSz = gMulti.MeasureString(pipeText, fSmall);
+                    gMulti.DrawString(pipeText, fSmall, bText, cxMulti - pSz.Width / 2f, cyMulti - pSz.Height / 2f);
 
-                    // Anchor Bolts Leader Line & Label
+                    // Anchor Bolts Leader Line & 2-Line Callout (never clips right edge!)
                     string dbVal = textBox7.Text.Trim();
-                    string boltText = $"ANCHOR BOLTS (db={dbVal}\", Nb={nbMulti})";
-                    gMulti.DrawLine(pDim, cxMulti + boltOffset + 4f, cyMulti - boltOffset - 4f, cxMulti + boltOffset + 16f, cyMulti - boltOffset - 16f);
-                    gMulti.DrawLine(pDim, cxMulti + boltOffset + 16f, cyMulti - boltOffset - 16f, cxMulti + boltOffset + 125f, cyMulti - boltOffset - 16f);
-                    gMulti.DrawString(boltText, fBold, bTextRed, cxMulti + boltOffset + 15f, cyMulti - boltOffset - 32f);
+                    PointF targetBolt = boltPositions[0]; // top-right bolt (-45 deg)
+                    float leaderKneeX = 186f;
+                    float leaderY = 56f;
+                    float leaderEndX = 324f;
+                    gMulti.DrawLine(pDim, targetBolt.X + 4f, targetBolt.Y - 4f, leaderKneeX, leaderY);
+                    gMulti.DrawLine(pDim, leaderKneeX, leaderY, leaderEndX, leaderY);
+                    gMulti.DrawString("ANCHOR BOLTS", fBold, bTextRed, leaderKneeX + 2f, leaderY - 17f);
+                    string boltSubText = string.IsNullOrEmpty(dbVal)
+                        ? $"db = —  (Nb = {nbMulti})"
+                        : $"db = {dbVal}\"  (Nb = {nbMulti})";
+                    gMulti.DrawString(boltSubText, fSmall, bTextRed, leaderKneeX + 2f, leaderY + 4f);
 
                     // Bottom Pedestal Label
-                    gMulti.DrawString("PEDESTAL P x L", fBold, bTextGray, cxMulti - 45f, cyMulti + halfP + 4f);
+                    SizeF pedLblSz = gMulti.MeasureString("PEDESTAL P × L", fSmall);
+                    gMulti.DrawString("PEDESTAL P × L", fSmall, bTextGray, cxMulti - pedLblSz.Width / 2f, cyMulti + halfP + 6f);
                 }
                 return;
             }
@@ -535,7 +576,7 @@ namespace WaterTankTool_WFA.Foundation_Design
             {
                 g.FillEllipse(bPlate, cx - rOuter, cy - rOuter, 2 * rOuter, 2 * rOuter);
             }
-            using (Brush bHole = new SolidBrush(this.BackColor))
+            using (Brush bHole = new SolidBrush(Color.White))
             {
                 g.FillEllipse(bHole, cx - rInner, cy - rInner, 2 * rInner, 2 * rInner);
             }

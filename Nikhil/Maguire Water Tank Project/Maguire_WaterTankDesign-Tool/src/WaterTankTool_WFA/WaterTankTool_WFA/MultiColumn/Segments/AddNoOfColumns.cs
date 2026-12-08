@@ -22,6 +22,11 @@ namespace WaterTankTool_WFA.MultiColumn.Segments
             InitializeComponent();
             _waterTankForm = waterTankForm;
             SegmentType = _segmentType;
+            ModernInputFormTheme.Attach(
+                this,
+                "Multi-Leg Column Configuration",
+                "Specify number of tubular columns, vertical segments, struts & cross-bracing",
+                InputFormCategory.Model);
         }
 
         private void button1_Click(object sender, EventArgs e)

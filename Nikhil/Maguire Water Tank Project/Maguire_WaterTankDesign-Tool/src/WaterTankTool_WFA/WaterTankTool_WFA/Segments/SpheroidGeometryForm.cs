@@ -26,6 +26,11 @@ namespace WaterTankTool_WFA.Segments
             context = WaterTankDbContext.GetInstance();
             InitializeComponent();
             LoadData();
+            ModernInputFormTheme.Attach(
+                this,
+                "Spheroid Geometry Parameters",
+                "Transitions, knuckles, roof finger, reducer cone & drywell geometry details",
+                InputFormCategory.Model);
         }
 
         private void InitializeComponent()

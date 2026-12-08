@@ -20,6 +20,11 @@ namespace WaterTankTool_WFA.Solver
         {
             InitializeComponent();
             LoadAllowableCompressiveStress();
+            ModernInputFormTheme.Attach(
+                this,
+                "Allowable Compressive Stress",
+                "AWWA D100 shell stability & critical radius-to-thickness parameters",
+                InputFormCategory.Results);
         }
 
 
