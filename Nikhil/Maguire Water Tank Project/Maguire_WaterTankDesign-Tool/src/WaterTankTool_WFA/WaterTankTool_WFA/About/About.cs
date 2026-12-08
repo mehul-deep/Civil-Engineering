@@ -15,8 +15,11 @@ namespace WaterTankTool_WFA
         public About()
         {
             InitializeComponent();
-
-
+            ModernInputFormTheme.Attach(
+                this,
+                "About — Maguire Water Tank Design Tool",
+                "Engineering software credits, version & institutional information",
+                InputFormCategory.Model);
         }
 
         private void About_Load(object sender, EventArgs e)

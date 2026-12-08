@@ -118,7 +118,7 @@
             label5.Name = "label5";
             label5.Size = new Size(242, 15);
             label5.TabIndex = 7;
-            label5.Text = "Software Developed By : Nikhil Chaudhary";
+            label5.Text = "Software Developed By : Mehul Deep";
             // 
             // label6
             // 

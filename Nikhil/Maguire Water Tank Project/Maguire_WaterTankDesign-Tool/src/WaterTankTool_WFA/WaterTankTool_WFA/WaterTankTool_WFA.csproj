@@ -6,6 +6,11 @@
         <Nullable>enable</Nullable>
         <UseWindowsForms>true</UseWindowsForms>
         <ImplicitUsings>enable</ImplicitUsings>
+        <Authors>Mehul Deep</Authors>
+        <Company>Maguire Iron • South Dakota State University</Company>
+        <Product>Maguire Water Tank Design-Analysis Tool</Product>
+        <Copyright>© 2026 Mehul Deep • Maguire Iron • SDSU</Copyright>
+        <Version>1.1.0</Version>
     </PropertyGroup>
 
     <ItemGroup>

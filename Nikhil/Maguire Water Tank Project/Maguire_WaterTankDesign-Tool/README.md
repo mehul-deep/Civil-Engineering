@@ -1,5 +1,6 @@
 # WaterTankTool_WFA
 
+**Developed & Maintained By:** Mehul Deep  
 Windows Forms desktop application for configuring and analyzing elevated water tank designs (single-column and multi-column variants), including load inputs, segment/material definitions, solver outputs, and drawing/export workflows.
 
 ## Tech Stack
